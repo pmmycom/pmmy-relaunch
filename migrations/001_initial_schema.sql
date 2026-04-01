@@ -1,49 +1,60 @@
 -- Create vendors table
 CREATE TABLE vendors (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email VARCHAR(255) UNIQUE NOT NULL,
-  hashed_password VARCHAR(255) NOT NULL,
-  business_name VARCHAR(255) NOT NULL,
-  category VARCHAR(50) NOT NULL DEFAULT 'restaurant',
-  email_verified BOOLEAN DEFAULT FALSE,
-  email_verification_token VARCHAR(255),
-  subscription_tier VARCHAR(50) DEFAULT 'free',
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  business_name TEXT NOT NULL,
+  category ENUM NOT NULL CHECK (category IN ('restaurant', 'retail', 'service', 'grocery')),
+  location_lat DECIMAL(9, 6) NOT NULL,
+  location_lng DECIMAL(9, 6) NOT NULL,
+  zip_code VARCHAR(10) NOT NULL,
+  subscription_tier ENUM DEFAULT 'free' CHECK (subscription_tier IN ('free', 'basic', 'premium')),
+  stripe_customer_id TEXT,
+  etsy_shop_id TEXT,
+  shopify_domain TEXT,
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  UNIQUE(user_id)
 );
 
 -- Create deals table
 CREATE TABLE deals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   vendor_id UUID NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
-  title VARCHAR(255) NOT NULL,
+  title TEXT NOT NULL,
   description TEXT,
-  discount_type VARCHAR(50) NOT NULL,
-  discount_value NUMERIC NOT NULL,
-  coupon_code VARCHAR(100) UNIQUE NOT NULL,
-  category VARCHAR(50) NOT NULL,
-  status VARCHAR(50) DEFAULT 'published',
-  starts_at TIMESTAMP WITH TIME ZONE,
-  expires_at TIMESTAMP WITH TIME ZONE,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+  discount_type ENUM NOT NULL CHECK (discount_type IN ('percent', 'fixed', 'bogo', 'free_item')),
+  discount_value DECIMAL(10, 2) NOT NULL,
+  coupon_image_url TEXT,
+  coupon_code VARCHAR(20) UNIQUE NOT NULL,
+  starts_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ,
+  time_start_hour SMALLINT CHECK (time_start_hour >= 0 AND time_start_hour <= 23),
+  time_end_hour SMALLINT CHECK (time_end_hour >= 0 AND time_end_hour <= 23),
+  is_active BOOLEAN DEFAULT true,
+  source ENUM DEFAULT 'manual' CHECK (source IN ('manual', 'etsy', 'shopify', 'ai')),
+  views INTEGER DEFAULT 0,
+  redemptions INTEGER DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT now()
 );
 
 -- Create coupon_redemptions table
 CREATE TABLE coupon_redemptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   deal_id UUID NOT NULL REFERENCES deals(id) ON DELETE CASCADE,
-  customer_identifier VARCHAR(255),
-  redeemed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+  token UUID UNIQUE NOT NULL,
+  redeemed_at TIMESTAMPTZ,
+  consumer_ip TEXT,
+  created_at TIMESTAMPTZ DEFAULT now()
 );
 
 -- Create indexes for better query performance
-CREATE INDEX idx_vendors_email ON vendors(email);
+CREATE INDEX idx_vendors_user_id ON vendors(user_id);
 CREATE INDEX idx_deals_vendor_id ON deals(vendor_id);
-CREATE INDEX idx_deals_status ON deals(status);
+CREATE INDEX idx_deals_is_active ON deals(is_active);
 CREATE INDEX idx_deals_expires_at ON deals(expires_at);
+CREATE INDEX idx_deals_source ON deals(source);
 CREATE INDEX idx_coupon_redemptions_deal_id ON coupon_redemptions(deal_id);
+CREATE INDEX idx_coupon_redemptions_token ON coupon_redemptions(token);
 
 -- Enable Row Level Security
 ALTER TABLE vendors ENABLE ROW LEVEL SECURITY;
@@ -53,27 +64,34 @@ ALTER TABLE coupon_redemptions ENABLE ROW LEVEL SECURITY;
 -- RLS Policies for vendors table
 CREATE POLICY "Vendors can view their own profile"
   ON vendors FOR SELECT
-  USING (auth.uid()::text = id::text);
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "Vendors can update their own profile"
+  ON vendors FOR UPDATE
+  USING (auth.uid() = user_id);
 
 -- RLS Policies for deals table
 CREATE POLICY "Vendors can view their own deals"
   ON deals FOR SELECT
-  USING (vendor_id = (SELECT id FROM vendors WHERE id = auth.uid()::uuid));
+  USING (vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid()));
 
 CREATE POLICY "Vendors can create deals"
   ON deals FOR INSERT
-  WITH CHECK (vendor_id = (SELECT id FROM vendors WHERE id = auth.uid()::uuid));
+  WITH CHECK (vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid()));
 
-CREATE POLICY "Vendors can update their deals"
+CREATE POLICY "Vendors can update their own deals"
   ON deals FOR UPDATE
-  USING (vendor_id = (SELECT id FROM vendors WHERE id = auth.uid()::uuid));
+  USING (vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid()));
+
+CREATE POLICY "Public can view active deals"
+  ON deals FOR SELECT
+  USING (is_active = true AND expires_at > now());
 
 -- RLS Policies for coupon_redemptions table
 CREATE POLICY "Vendors can view redemptions for their deals"
   ON coupon_redemptions FOR SELECT
-  USING (
-    deal_id IN (
-      SELECT id FROM deals
-      WHERE vendor_id = (SELECT id FROM vendors WHERE id = auth.uid()::uuid)
-    )
-  );
+  USING (deal_id IN (SELECT id FROM deals WHERE vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid())));
+
+CREATE POLICY "Anyone can redeem coupons"
+  ON coupon_redemptions FOR INSERT
+  WITH CHECK (true);
