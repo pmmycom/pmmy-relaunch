@@ -1,33 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyJWT } from '@/lib/auth';
+import { createServerClient, serialize } from '@supabase/ssr';
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Check if this is a protected route
   if (pathname.startsWith('/vendors')) {
-    // Get the auth token from cookies
-    const token = request.cookies.get('authToken')?.value;
+    let response = NextResponse.next({
+      request: {
+        headers: request.headers,
+      },
+    });
 
-    // If no token, redirect to login
-    if (!token) {
+    // Create Supabase client for SSR
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              response.cookies.set(name, value, options);
+            });
+          },
+        },
+      }
+    );
+
+    // Get the session
+    const { data: { session } } = await supabase.auth.getSession();
+
+    // If no session, redirect to login
+    if (!session) {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
 
-    // Verify the token
-    const payload = verifyJWT(token);
-    if (!payload) {
-      // Token is invalid or expired, redirect to login
-      const response = NextResponse.redirect(new URL('/auth/login', request.url));
-      response.cookies.set('authToken', '', { maxAge: 0 });
-      return response;
-    }
-
-    // Token is valid, proceed
-    // You can add the vendor ID to request headers if needed for API routes
+    // Session is valid, proceed
+    // Attach user ID to request headers
     const requestHeaders = new Headers(request.headers);
-    requestHeaders.set('x-vendor-id', payload.vendorId);
-    requestHeaders.set('x-vendor-email', payload.email);
+    requestHeaders.set('x-user-id', session.user.id);
+    requestHeaders.set('x-user-email', session.user.email || '');
 
     return NextResponse.next({
       request: {

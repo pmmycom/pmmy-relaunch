@@ -101,3 +101,43 @@ CREATE POLICY "Vendors can view redemptions for their deals"
 CREATE POLICY "Anyone can redeem coupons"
   ON coupon_redemptions FOR INSERT
   WITH CHECK (true);
+
+-- Trigger for auto-creating vendor records
+-- When a new user signs up via Supabase Auth, this trigger automatically creates a vendor record
+-- The signup form passes vendor data in user_meta_data
+
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.vendors (
+    user_id,
+    business_name,
+    category,
+    location_lat,
+    location_lng,
+    zip_code,
+    is_active
+  ) VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data->>'businessName', 'Unknown Business'),
+    COALESCE((NEW.raw_user_meta_data->>'category')::category_enum, 'restaurant'::category_enum),
+    COALESCE((NEW.raw_user_meta_data->>'location_lat')::DECIMAL(9,6), 0),
+    COALESCE((NEW.raw_user_meta_data->>'location_lng')::DECIMAL(9,6), 0),
+    COALESCE(NEW.raw_user_meta_data->>'zipCode', ''),
+    TRUE
+  );
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  -- Log the error but don't prevent user creation
+  RAISE WARNING 'Error creating vendor record: %', SQLERRM;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Drop trigger if exists (for re-running migrations)
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
+-- Create trigger
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();

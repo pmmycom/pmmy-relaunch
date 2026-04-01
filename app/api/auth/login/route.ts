@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSupabaseServiceClient } from '@/lib/supabase';
-import { verifyPassword, generateJWT } from '@/lib/auth';
+import { signInVendor, getVendorProfile } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,33 +14,43 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const supabase = getSupabaseServiceClient();
+    // Sign in with Supabase Auth
+    const authData = await signInVendor(email, password);
 
-    // Find vendor by email
-    const { data: vendor, error: selectError } = await supabase
-      .from('vendors')
-      .select('id, email, hashed_password, email_verified')
-      .eq('email', email)
-      .single();
+    // Get vendor profile
+    const vendor = await getVendorProfile(authData.user.id);
 
-    if (selectError || !vendor) {
+    if (!vendor) {
       return NextResponse.json(
-        { error: 'Invalid email or password' },
-        { status: 401 }
+        { error: 'Vendor profile not found' },
+        { status: 404 }
       );
     }
 
-    // Verify password
-    const isPasswordValid = await verifyPassword(password, vendor.hashed_password);
-    if (!isPasswordValid) {
-      return NextResponse.json(
-        { error: 'Invalid email or password' },
-        { status: 401 }
-      );
-    }
+    // Create response
+    const response = NextResponse.json(
+      {
+        success: true,
+        vendor: {
+          id: vendor.id,
+          userId: vendor.user_id,
+          businessName: vendor.business_name,
+          email: authData.user.email,
+        },
+      },
+      { status: 200 }
+    );
 
-    // Check if email is verified
-    if (!vendor.email_verified) {
+    // Supabase automatically sets session cookies (sb-access-token, sb-refresh-token)
+    // These are handled by the Supabase client automatically
+
+    return response;
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Internal server error';
+    console.error('Login error:', error);
+
+    // Check for email verification error
+    if (errorMessage.includes('Email not verified')) {
       return NextResponse.json(
         {
           error: 'Please verify your email before logging in',
@@ -51,38 +60,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Generate JWT token
-    const token = generateJWT(vendor.id, vendor.email);
-
-    // Create response with HTTP-only cookie
-    const response = NextResponse.json(
-      {
-        success: true,
-        vendor: {
-          id: vendor.id,
-          email: vendor.email,
-        },
-      },
-      { status: 200 }
-    );
-
-    // Set HTTP-only cookie
-    response.cookies.set({
-      name: 'authToken',
-      value: token,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-      path: '/',
-    });
-
-    return response;
-  } catch (error) {
-    console.error('Login error:', error);
     return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
+      { error: 'Invalid email or password' },
+      { status: 401 }
     );
   }
 }

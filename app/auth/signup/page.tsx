@@ -12,6 +12,9 @@ export default function SignupPage() {
     password: '',
     businessName: '',
     category: 'restaurant',
+    location_lat: '',
+    location_lng: '',
+    zip_code: '',
   });
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -27,10 +30,30 @@ export default function SignupPage() {
     setIsLoading(true);
 
     try {
+      // Validate coordinates before submission
+      const lat = parseFloat(formData.location_lat);
+      const lng = parseFloat(formData.location_lng);
+
+      if (isNaN(lat) || isNaN(lng)) {
+        setError('Please enter valid location coordinates');
+        setIsLoading(false);
+        return;
+      }
+
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        setError('Invalid location coordinates. Latitude must be -90 to 90, Longitude must be -180 to 180');
+        setIsLoading(false);
+        return;
+      }
+
       const response = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          location_lat: lat,
+          location_lng: lng,
+        }),
       });
 
       const data = await response.json();
@@ -94,6 +117,50 @@ export default function SignupPage() {
               <option value="service">Services</option>
               <option value="grocery">Groceries & Produce</option>
             </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-white/80 mb-2">ZIP Code</label>
+            <input
+              type="text"
+              name="zip_code"
+              value={formData.zip_code}
+              onChange={handleChange}
+              placeholder="e.g., 90210"
+              required
+              className="w-full bg-white/6 border border-white/12 rounded-lg px-4 py-2.5 text-white placeholder:text-white/25 focus:border-teal/50 focus:bg-white/8 transition-all outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-white/80 mb-2">Latitude</label>
+              <input
+                type="number"
+                step="0.000001"
+                name="location_lat"
+                value={formData.location_lat}
+                onChange={handleChange}
+                placeholder="-90 to 90"
+                required
+                className="w-full bg-white/6 border border-white/12 rounded-lg px-4 py-2.5 text-white placeholder:text-white/25 focus:border-teal/50 focus:bg-white/8 transition-all outline-none"
+              />
+              <p className="mt-1 text-xs text-white/35">e.g., 34.0522</p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-white/80 mb-2">Longitude</label>
+              <input
+                type="number"
+                step="0.000001"
+                name="location_lng"
+                value={formData.location_lng}
+                onChange={handleChange}
+                placeholder="-180 to 180"
+                required
+                className="w-full bg-white/6 border border-white/12 rounded-lg px-4 py-2.5 text-white placeholder:text-white/25 focus:border-teal/50 focus:bg-white/8 transition-all outline-none"
+              />
+              <p className="mt-1 text-xs text-white/35">e.g., -118.2437</p>
+            </div>
           </div>
 
           <div>

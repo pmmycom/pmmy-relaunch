@@ -1,90 +1,127 @@
-import bcryptjs from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import crypto from 'crypto';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
-const JWT_EXPIRY = '7d'; // 7 days
-
-export interface JWTPayload {
-  vendorId: string;
-  email: string;
-  iat?: number;
-  exp?: number;
-}
+import { getSupabaseServiceClient, getSupabaseClient } from './supabase';
+import { NextRequest } from 'next/server';
 
 /**
- * Hash a password using bcrypt
+ * Sign up a new vendor with Supabase Auth
+ * Creates auth user and vendor record (via trigger)
  */
-export async function hashPassword(password: string): Promise<string> {
-  const salt = await bcryptjs.genSalt(10);
-  return bcryptjs.hash(password, salt);
-}
+export async function signUpVendor(
+  email: string,
+  password: string,
+  businessName: string,
+  category: string,
+  location_lat: number,
+  location_lng: number,
+  zip_code: string
+) {
+  const supabase = getSupabaseClient();
 
-/**
- * Compare a plain text password with a hashed password
- */
-export async function verifyPassword(password: string, hash: string): Promise<boolean> {
-  return bcryptjs.compare(password, hash);
-}
-
-/**
- * Generate a JWT token for a vendor
- */
-export function generateJWT(vendorId: string, email: string): string {
-  const payload: JWTPayload = {
-    vendorId,
+  // Sign up with Supabase Auth, passing vendor data in metadata
+  const { data, error } = await supabase.auth.signUp({
     email,
-  };
-
-  return jwt.sign(payload, JWT_SECRET, {
-    expiresIn: JWT_EXPIRY,
+    password,
+    options: {
+      data: {
+        businessName,
+        category,
+        location_lat,
+        location_lng,
+        zipCode: zip_code,
+      },
+    },
   });
+
+  if (error) throw error;
+  if (!data.user) throw new Error('User creation failed');
+
+  return data;
 }
 
 /**
- * Verify and decode a JWT token
+ * Sign in a vendor with email and password
  */
-export function verifyJWT(token: string): JWTPayload | null {
-  try {
-    return jwt.verify(token, JWT_SECRET) as JWTPayload;
-  } catch (error) {
+export async function signInVendor(email: string, password: string) {
+  const supabase = getSupabaseClient();
+
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (error) throw error;
+  if (!data.user) throw new Error('Sign in failed');
+
+  // Check if email is verified
+  if (!data.user.email_confirmed_at) {
+    throw new Error('Email not verified. Please check your email for verification link.');
+  }
+
+  return data;
+}
+
+/**
+ * Sign out the current vendor
+ */
+export async function signOutVendor() {
+  const supabase = getSupabaseClient();
+
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
+
+/**
+ * Reset password for a vendor email
+ * Supabase sends reset email automatically
+ */
+export async function resetPassword(email: string) {
+  const supabase = getSupabaseClient();
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/reset-password`,
+  });
+
+  if (error) throw error;
+}
+
+/**
+ * Get current session from request cookies
+ * Used by middleware and API routes to verify authentication
+ */
+export async function getSessionFromRequest(request: NextRequest) {
+  const supabase = getSupabaseClient();
+
+  // Get session from cookies
+  const {
+    data: { session },
+    error,
+  } = await supabase.auth.getSession();
+
+  if (error || !session) {
     return null;
   }
+
+  return session;
 }
 
 /**
- * Generate a secure token for email verification or password reset
+ * Get vendor profile by user ID
  */
-export function generateVerificationToken(): string {
-  return crypto.randomBytes(32).toString('hex');
-}
+export async function getVendorProfile(userId: string) {
+  const supabase = getSupabaseServiceClient();
 
-/**
- * Validate a verification token (check format)
- */
-export function isValidVerificationToken(token: string): boolean {
-  return /^[a-f0-9]{64}$/.test(token);
-}
+  const { data, error } = await supabase
+    .from('vendors')
+    .select('*')
+    .eq('user_id', userId)
+    .single();
 
-/**
- * Get JWT secret (for debugging/testing only)
- */
-export function getJWTSecret(): string {
-  return JWT_SECRET;
-}
-
-/**
- * Extract JWT from Authorization header
- */
-export function extractJWTFromHeader(authHeader?: string): string | null {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-  return authHeader.slice(7);
+  if (error) throw error;
+  return data;
 }
 
 /**
  * Generate a random coupon code
+ * Still needed for deal creation
  */
 export function generateCouponCode(businessName: string): string {
   const initials = businessName
