@@ -1,13 +1,19 @@
+-- Create ENUM types
+CREATE TYPE category_enum AS ENUM ('restaurant', 'retail', 'service', 'grocery');
+CREATE TYPE subscription_tier_enum AS ENUM ('free', 'basic', 'premium');
+CREATE TYPE discount_type_enum AS ENUM ('percent', 'fixed', 'bogo', 'free_item');
+CREATE TYPE source_enum AS ENUM ('manual', 'etsy', 'shopify', 'ai');
+
 -- Create vendors table
 CREATE TABLE vendors (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   business_name TEXT NOT NULL,
-  category ENUM NOT NULL CHECK (category IN ('restaurant', 'retail', 'service', 'grocery')),
+  category category_enum NOT NULL,
   location_lat DECIMAL(9, 6) NOT NULL,
   location_lng DECIMAL(9, 6) NOT NULL,
   zip_code VARCHAR(10) NOT NULL,
-  subscription_tier ENUM DEFAULT 'free' CHECK (subscription_tier IN ('free', 'basic', 'premium')),
+  subscription_tier subscription_tier_enum DEFAULT 'free',
   stripe_customer_id TEXT,
   etsy_shop_id TEXT,
   shopify_domain TEXT,
@@ -22,7 +28,7 @@ CREATE TABLE deals (
   vendor_id UUID NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   description TEXT,
-  discount_type ENUM NOT NULL CHECK (discount_type IN ('percent', 'fixed', 'bogo', 'free_item')),
+  discount_type discount_type_enum NOT NULL,
   discount_value DECIMAL(10, 2) NOT NULL,
   coupon_image_url TEXT,
   coupon_code VARCHAR(20) UNIQUE NOT NULL,
@@ -31,7 +37,7 @@ CREATE TABLE deals (
   time_start_hour SMALLINT CHECK (time_start_hour >= 0 AND time_start_hour <= 23),
   time_end_hour SMALLINT CHECK (time_end_hour >= 0 AND time_end_hour <= 23),
   is_active BOOLEAN DEFAULT true,
-  source ENUM DEFAULT 'manual' CHECK (source IN ('manual', 'etsy', 'shopify', 'ai')),
+  source source_enum DEFAULT 'manual',
   views INTEGER DEFAULT 0,
   redemptions INTEGER DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT now()
