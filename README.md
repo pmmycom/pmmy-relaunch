@@ -1,8 +1,8 @@
 # PMMY.com - Landing Page & Vendor Platform
 
-A modern Next.js 14 web application with Tailwind CSS styling, vendor authentication, and Supabase integration. Convert local deals to AI-powered coupons.
+A modern Next.js 14 web application with Tailwind CSS styling, Supabase Auth, and PostgreSQL. Convert local deals to AI-powered coupons.
 
-## ✨ Features
+## Features
 
 ### Landing Page
 - **Sticky Navigation** with mobile hamburger menu
@@ -15,29 +15,29 @@ A modern Next.js 14 web application with Tailwind CSS styling, vendor authentica
 - **Etsy Integration** section
 - **Responsive Design** (375px mobile, 768px tablet, 1440px desktop)
 
-### Authentication System
-- **Vendor Signup** with email verification
-- **Secure Login** with JWT tokens
-- **Forgot Password** recovery flow
-- **Email Verification** tokens
-- **Logout** functionality
-- **Protected Routes** middleware for vendors
-- **HTTP-Only Cookies** for secure session management
+### Authentication System (Supabase Auth)
+- **Vendor Signup** — email, password, business details, geolocation, ZIP code
+- **Email Verification** — Supabase sends confirmation email automatically
+- **Secure Login** — Supabase Auth session with auto-refresh tokens
+- **Forgot Password** — Supabase sends reset email automatically
+- **Reset Password** — form to set new password from email link
+- **Auth Callback** — exchanges Supabase codes for sessions (email confirm + OAuth)
+- **Logout** — clears Supabase session
+- **Protected Routes** — middleware blocks `/vendors/*` when not authenticated
 
 ### Technology Stack
 - **Framework**: Next.js 14 with App Router
 - **Styling**: Tailwind CSS 3
-- **Authentication**: Custom JWT + bcryptjs
-- **Database**: Supabase PostgreSQL
-- **Email**: Resend (optional)
+- **Authentication**: Supabase Auth (session cookies, email verification, password reset)
+- **Database**: Supabase PostgreSQL with Row-Level Security
+- **Email**: Supabase Auth (configurable with Resend)
 - **Deployment**: Vercel-ready
 
-## 🚀 Quick Start
+## Quick Start
 
-### 1. Clone & Install
+### 1. Install dependencies
 
 ```bash
-# Install dependencies
 npm install
 ```
 
@@ -49,26 +49,37 @@ Copy `.env.local.example` to `.env.local`:
 cp .env.local.example .env.local
 ```
 
-Edit `.env.local` with your credentials:
+Fill in your credentials:
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-JWT_SECRET=your-random-secret-(generate-with-openssl-rand--base64-32)
 RESEND_API_KEY=optional-for-emails
 NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_FROM_EMAIL=noreply@pmmy.com
 ```
 
 ### 3. Setup Supabase
 
-1. Create free project at [supabase.com](https://supabase.com)
-2. Go to SQL Editor → New Query
-3. Copy contents of `migrations/001_initial_schema.sql`
-4. Execute the migration
-5. Copy credentials to `.env.local`
+1. Create a free project at [supabase.com](https://supabase.com)
+2. Go to **SQL Editor → New Query**
+3. Paste the contents of `migrations/001_initial_schema.sql`
+4. Run the migration — this creates all tables, RLS policies, and the vendor auto-create trigger
 
-### 4. Run Development Server
+### 4. Configure Supabase Auth Redirect URLs
+
+In your Supabase project: **Authentication → URL Configuration**
+
+Add these to **Redirect URLs**:
+```
+http://localhost:3000/auth/callback
+https://your-domain.com/auth/callback
+```
+
+Set **Site URL** to your production domain.
+
+### 5. Run Development Server
 
 ```bash
 npm run dev
@@ -76,137 +87,153 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000)
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 app/
-├── page.tsx              - Landing page
-├── layout.tsx            - Root layout
-├── globals.css           - Global styles
-├── api/auth/             - Auth API routes
-├── auth/                 - Auth pages (signup, login, etc)
-└── vendors/              - Protected vendor routes
+├── page.tsx                  Landing page
+├── layout.tsx                Root layout
+├── globals.css               Global styles
+├── api/auth/
+│   ├── signup/route.ts       Create user via Supabase Auth
+│   ├── login/route.ts        Sign in via Supabase Auth
+│   ├── logout/route.ts       Sign out and clear session
+│   ├── forgot-password/      Send Supabase password reset email
+│   └── verify-email/         Legacy verification redirect
+├── auth/
+│   ├── callback/route.ts     Supabase code exchange (email confirm + OAuth)
+│   ├── signup/page.tsx       Signup form
+│   ├── login/page.tsx        Login form
+│   ├── forgot-password/      Password reset request form
+│   ├── reset-password/       New password form (from reset email)
+│   └── verify-email/         Email verification status page
+└── vendors/
+    └── dashboard/page.tsx    Protected vendor dashboard
 
-components/              - React components
-lib/                    - Utilities (auth, supabase, constants)
-middleware.ts           - Route protection
-migrations/             - Database schema
-tailwind.config.ts      - Tailwind theming
+components/                   Landing page UI components
+lib/
+├── auth.ts                   Supabase Auth helpers
+├── supabase.ts               Lazy-initialized Supabase clients
+└── constants.ts              All static content, routes, colors
+middleware.ts                 Supabase session check for /vendors routes
+migrations/001_initial_schema.sql
 ```
 
-## 🔐 Authentication Flow
+## Authentication Flow
 
-**Signup Path:**
-User fills form → Password hashed → Vendor created → Verification email sent → User verifies email → Ready to login
+**Signup:**
+1. User fills form (email, password, business name, category, lat/lng, ZIP)
+2. `supabase.auth.signUp()` creates the auth user and passes vendor data as metadata
+3. Database trigger auto-creates `vendors` record from metadata
+4. Supabase sends verification email automatically
+5. User clicks email link → `/auth/callback` exchanges code → redirected to dashboard
 
-**Login Path:**
-Email & password → Hash compared → JWT generated → HTTP-only cookie set → Redirect to dashboard
+**Login:**
+1. `supabase.auth.signInWithPassword()` authenticates the user
+2. Supabase checks email is confirmed (`email_confirmed_at`)
+3. Session cookies (`sb-access-token`, `sb-refresh-token`) are set automatically
+4. Redirected to `/vendors/dashboard`
+
+**Password Reset:**
+1. User submits email at `/auth/forgot-password`
+2. `supabase.auth.resetPasswordForEmail()` sends reset email
+3. User clicks email link → `/auth/callback?next=/auth/reset-password`
+4. `/auth/reset-password` page calls `supabase.auth.updateUser({ password })`
+5. User is redirected to login
 
 **Protected Routes:**
-Middleware checks JWT in cookies → Redirects to login if invalid → Allows access if valid
+Middleware reads Supabase session from cookies → redirects to `/auth/login` if missing or expired → attaches `x-user-id` and `x-user-email` headers if valid
 
-## 📧 Email (Optional)
+## Database Schema
 
-The system logs email links to console in development. For production emails:
+```
+vendors             — user_id (FK auth.users), business_name, category, lat/lng, zip_code, subscription_tier, integrations
+deals               — vendor_id (FK vendors), title, description, discount_type, coupon_code, time windows, views, redemptions
+coupon_redemptions  — deal_id (FK deals), token (UUID, one-time use), consumer_ip, redeemed_at
+```
 
-1. Get API key from [resend.com](https://resend.com)
-2. Set `RESEND_API_KEY` in `.env.local`
-3. Uncomment email code in API routes
-4. Customize email templates as needed
+RLS policies enforce that vendors only access their own data.
+A database trigger auto-creates a `vendors` row when a new `auth.users` row is inserted.
 
-## 🎨 Customization
-
-All static content is in `lib/constants.ts`:
-- Landing page text, numbers, categories
-- Pricing tiers
-- Trust statistics
-- How-it-works steps
-
-Colors & fonts in `tailwind.config.ts`:
-- Custom color scheme (navy, teal, amber)
-- Font families (Syne, Epilogue, DM Mono)
-- Animations & effects
-
-## 🌐 Deploy to Vercel
+## Deploy to Vercel
 
 ```bash
-# Push to GitHub
 git push origin main
-
-# Visit vercel.com and import repository
-# Add environment variables
-# Deploy automatically on push
+# Import repository at vercel.com
+# Add environment variables (same as .env.local)
+# Add production URL to Supabase redirect URLs
 ```
 
-## 🧪 Testing
-
-### Build & Test Locally
+## Testing
 
 ```bash
-npm run build     # Check for build errors
-npm run dev       # Test in dev mode
-npm run lint      # Run TypeScript checks
+npm run build     # Check for TypeScript and build errors
+npm run dev       # Start dev server
+npm run lint      # Lint check
 ```
 
-### Authentication Testing
+### Auth Testing Checklist
 
-1. Sign up with email/password
-2. Check console for verification link
-3. Visit verify link to confirm email
-4. Log in with credentials
-5. Access `/vendors/dashboard` (protected route)
-6. Logout and verify redirected to login
+1. Sign up at `/auth/signup` — check Supabase Auth dashboard for new user
+2. Check email inbox for verification link — click it
+3. Confirm redirect to `/vendors/dashboard` after verification
+4. Logout and verify redirect to `/auth/login`
+5. Login again — confirm session and redirect
+6. Visit `/vendors/dashboard` without login — confirm redirect to login
+7. Test forgot password — check email for reset link
+8. Click reset link → `/auth/reset-password` → set new password → login with new password
 
 ### Responsive Testing
 
-Test at these viewport widths:
-- Mobile: 375px
-- Tablet: 768px
-- Desktop: 1440px
+| Breakpoint | Width |
+|------------|-------|
+| Mobile     | 375px |
+| Tablet     | 768px |
+| Desktop    | 1440px |
 
-All layouts should work properly at these breakpoints.
+## Security
 
-## 🔒 Security
-
-- Passwords hashed with bcryptjs (10 rounds)
-- JWTs expire after 7 days
-- HTTP-only cookies prevent XSS
-- RLS policies in Supabase database
-- Middleware protects vendor routes
+- All passwords managed by Supabase Auth (bcrypt internally)
+- Sessions use Supabase JWTs (auto-rotated with refresh tokens)
+- RLS policies enforce row-level data isolation
+- Middleware blocks unauthenticated access to `/vendors/*`
+- One-time use tokens for coupon redemptions with IP logging
 
 **Before Production:**
-- Generate new random `JWT_SECRET`
+- Configure custom SMTP in Supabase (or Resend integration)
+- Enable email confirmation requirement in Supabase Auth settings
+- Add production domain to Supabase redirect URLs
 - Enable HTTPS on Vercel
-- Test rate limiting on auth endpoints
 - Review Supabase RLS policies
-- Set up backup system
 
-## 📚 Key Commands
+## Key Commands
 
 ```bash
-npm run dev       # Start dev server
+npm run dev       # Start dev server (http://localhost:3000)
 npm run build     # Build for production
 npm start         # Start production server
 npm run lint      # Run linter
 ```
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 | Issue | Solution |
 |-------|----------|
-| Missing Supabase credentials | Add to `.env.local` before build |
-| RLS policy errors | Run migrations/001_initial_schema.sql |
-| Email not sending | Add RESEND_API_KEY and uncomment code |
-| Protected route redirects to login | Check JWT_SECRET matches |
-| Build fails | Clear `.next` folder: `rm -rf .next` |
+| Missing Supabase credentials | Add to `.env.local` before running |
+| Email verification not working | Add `/auth/callback` to Supabase redirect URLs |
+| Password reset link broken | Check `NEXT_PUBLIC_APP_URL` in `.env.local` |
+| Protected route redirects to login | Check Supabase session cookies in browser devtools |
+| Build fails | Clear `.next` folder: `rm -rf .next && npm run build` |
+| RLS policy errors | Re-run `migrations/001_initial_schema.sql` |
+| Vendor record not created | Check Supabase trigger `on_auth_user_created` is active |
 
-## 📖 Documentation
+## External Docs
 
 - [Next.js Docs](https://nextjs.org/docs)
+- [Supabase Auth](https://supabase.com/docs/guides/auth)
+- [Supabase SSR Guide](https://supabase.com/docs/guides/auth/server-side/nextjs)
 - [Tailwind CSS](https://tailwindcss.com)
-- [Supabase Guides](https://supabase.com/docs)
-- [JWT Explanation](https://jwt.io/introduction)
 
 ---
 
-**Built with Next.js 14, Tailwind CSS, and Supabase** ✨
+Built with Next.js 14, Tailwind CSS, and Supabase

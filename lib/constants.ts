@@ -58,6 +58,8 @@ export const APP_ROUTES = {
   SIGNUP: '/auth/signup',
   FORGOT_PASSWORD: '/auth/forgot-password',
   VERIFY_EMAIL: '/auth/verify-email',
+  CALLBACK: '/auth/callback',
+  RESET_PASSWORD: '/auth/reset-password',
   DASHBOARD: '/vendors/dashboard',
   SETTINGS: '/vendors/settings',
 };
