@@ -1,76 +1,71 @@
 'use client';
 
 import { useState } from 'react';
-import { CATEGORY_GRADIENTS, CATEGORY_GRADIENTS as CATEGORIES_STYLES } from '@/lib/constants';
+import { CATEGORY_GRADIENTS } from '@/lib/constants';
 import { generateCouponCode } from '@/lib/auth';
 
+const CHIPS = [
+  { key: 'restaurant', icon: '🍽️', label: 'Restaurant' },
+  { key: 'retail',     icon: '🛍️', label: 'Retail' },
+  { key: 'service',    icon: '🔧', label: 'Service' },
+  { key: 'grocery',    icon: '🥦', label: 'Grocery' },
+] as const;
+
+const TAGLINES: Record<string, string> = {
+  restaurant: 'Dine-in or takeout · Limited time offer',
+  retail:     'In-store or online · While supplies last',
+  service:    'New & returning customers welcome',
+  grocery:    'Fresh savings · Available today only',
+};
+
+const QR_PAT = [1,0,1,1,0,0,1,0,1,0,1,1,0,1,0,1,1,0,0,1,0,1,0,0,1];
+
 export function CouponWidget() {
-  const [bizName, setBizName] = useState("Joe's Pizza");
-  const [offer, setOffer] = useState('$5 OFF Any Slice + Drink');
-  const [selectedCategory, setSelectedCategory] = useState<string>('restaurant');
-  const [generatedCode, setGeneratedCode] = useState('PMMY-JP5X2R');
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [status, setStatus] = useState('Ready');
+  const [bizName, setBizName]               = useState("Joe's Pizza");
+  const [offer, setOffer]                   = useState('$5 OFF Any Slice + Drink');
+  const [selectedCat, setSelectedCat]       = useState<string>('restaurant');
+  const [generatedCode, setGeneratedCode]   = useState('PMMY-JP5X2R');
+  const [isGenerating, setIsGenerating]     = useState(false);
+  const [status, setStatus]                 = useState('Ready');
+  const [btnLabel, setBtnLabel]             = useState('✨ Generate My Coupon');
 
-  const activeCategory =
-    CATEGORY_GRADIENTS[selectedCategory as keyof typeof CATEGORY_GRADIENTS] || CATEGORY_GRADIENTS.restaurant;
+  const cat = CATEGORY_GRADIENTS[selectedCat as keyof typeof CATEGORY_GRADIENTS] ?? CATEGORY_GRADIENTS.restaurant;
 
-  const taglines: Record<string, string> = {
-    restaurant: 'Dine-in or takeout · Limited time offer',
-    retail: 'In-store or online · While supplies last',
-    service: 'New & returning customers welcome',
-    grocery: 'Fresh savings · Available today only',
-  };
-
-  const generateCoupon = async () => {
+  const generate = async () => {
     setIsGenerating(true);
-    const steps = ['Analyzing…', 'Writing copy…', 'Selecting colors…', 'Generating code…', 'Rendering…'];
-
-    for (const step of steps) {
-      setStatus(step);
-      await new Promise((r) => setTimeout(r, 420));
+    const steps = ['Analyzing…','Writing copy…','Selecting colors…','Generating code…','Rendering…'];
+    for (const s of steps) {
+      setStatus(s);
+      await new Promise(r => setTimeout(r, 420));
     }
-
-    // Generate new code
-    const newCode = generateCouponCode(bizName || 'My Business');
-    setGeneratedCode(newCode);
-
+    setGeneratedCode(generateCouponCode(bizName || 'My Business'));
     setStatus('✓ Generated!');
+    setBtnLabel('↻ Regenerate');
     setIsGenerating(false);
-
     setTimeout(() => {
       setStatus('Ready');
+      setBtnLabel('✨ Generate My Coupon');
     }, 4000);
   };
 
-  const generateQrBlocks = () => {
-    const pat = [
-      1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 1,
-    ];
-    return pat;
-  };
-
-  const dark = activeCategory.to;
-  const light = activeCategory.from === '#C0392B' ? '#fff' : activeCategory.to;
-
   return (
-    <div className="hero-widget relative z-10 animate-fade-slide-up animation-delay-200">
+    <div style={{ position: 'relative', zIndex: 2 }}>
       <div
-        className="widget-card rounded-3xl p-6 backdrop-blur-3xl border border-teal/25"
         style={{
-          background: 'rgba(255, 255, 255, 0.04)',
-          boxShadow:
-            '0 30px 80px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+          background: 'rgba(255,255,255,0.04)',
+          border: '1px solid rgba(13,148,136,0.25)',
+          borderRadius: '18px',
+          padding: '22px',
+          backdropFilter: 'blur(30px)',
+          boxShadow: '0 30px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)',
         }}
       >
-        {/* Widget Header */}
-        <div className="flex items-center justify-between mb-4">
-          <span className="font-mono text-xs font-medium text-teal-3 uppercase tracking-widest">
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+          <span style={{ fontFamily: 'var(--font-dm-mono,monospace)', fontSize: '0.65rem', fontWeight: 500, color: '#5EEAD4', textTransform: 'uppercase', letterSpacing: '2px' }}>
             ⚡ AI Coupon Generator
           </span>
-          <span
-            className="font-mono text-xs text-white/30 bg-white/5 px-2.5 py-1 rounded-full"
-          >
+          <span style={{ fontFamily: 'var(--font-dm-mono,monospace)', fontSize: '0.62rem', color: 'rgba(255,255,255,0.3)', background: 'rgba(255,255,255,0.05)', padding: '3px 9px', borderRadius: '99px' }}>
             {status}
           </span>
         </div>
@@ -79,102 +74,116 @@ export function CouponWidget() {
         <input
           type="text"
           value={bizName}
-          onChange={(e) => setBizName(e.target.value)}
+          onChange={e => setBizName(e.target.value)}
           placeholder="Business name (e.g. Joe's Pizza)"
-          className="w-full bg-white/6 border border-white/12 rounded-xl px-3.5 py-2.5 text-white text-sm font-body mb-2.5 focus:border-teal/50 focus:bg-white/8 transition-all placeholder:text-white/25 outline-none"
+          style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '9px', padding: '10px 14px', color: '#fff', fontSize: '0.88rem', width: '100%', marginBottom: '10px', fontFamily: 'var(--font-epilogue,sans-serif)', outline: 'none', boxSizing: 'border-box' }}
         />
         <input
           type="text"
           value={offer}
-          onChange={(e) => setOffer(e.target.value)}
+          onChange={e => setOffer(e.target.value)}
           placeholder="Your deal (e.g. 20% OFF All Orders)"
-          className="w-full bg-white/6 border border-white/12 rounded-xl px-3.5 py-2.5 text-white text-sm font-body mb-2.5 focus:border-teal/50 focus:bg-white/8 transition-all placeholder:text-white/25 outline-none"
+          style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '9px', padding: '10px 14px', color: '#fff', fontSize: '0.88rem', width: '100%', marginBottom: '10px', fontFamily: 'var(--font-epilogue,sans-serif)', outline: 'none', boxSizing: 'border-box' }}
         />
 
-        {/* Category Chips */}
-        <div className="grid grid-cols-2 gap-2.5 mb-2.5">
-          {([
-            { key: 'restaurant', icon: '🍽️', label: 'Restaurant' },
-            { key: 'retail',     icon: '🛍️', label: 'Retail' },
-            { key: 'service',    icon: '🔧', label: 'Service' },
-            { key: 'grocery',    icon: '🥦', label: 'Grocery' },
-          ] as const).map(({ key, icon, label }) => (
+        {/* Category chips */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+          {CHIPS.map(({ key, icon, label }) => (
             <button
               key={key}
-              onClick={() => setSelectedCategory(key)}
-              className={`flex items-center gap-[7px] px-3 py-[9px] rounded-lg border-[1.5px] cursor-pointer transition-all duration-150 ${
-                selectedCategory === key
-                  ? 'border-teal-2 bg-teal/12'
-                  : 'border-white/10 bg-white/5'
-              }`}
+              onClick={() => setSelectedCat(key)}
+              style={{
+                background: selectedCat === key ? 'rgba(13,148,136,0.12)' : 'rgba(255,255,255,0.05)',
+                border: selectedCat === key ? '1.5px solid #14B8A6' : '1.5px solid rgba(255,255,255,0.1)',
+                borderRadius: '8px',
+                padding: '9px 12px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '7px',
+                transition: 'all 0.15s',
+              }}
             >
-              <span className="text-base">{icon}</span>
-              <span className="text-[0.75rem] font-bold text-white/70">{label}</span>
+              <span style={{ fontSize: '1rem' }}>{icon}</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)' }}>{label}</span>
             </button>
           ))}
         </div>
 
-        {/* Generate Button */}
+        {/* Generate button */}
         <button
-          onClick={generateCoupon}
+          onClick={generate}
           disabled={isGenerating}
-          className="w-full bg-amber text-navy py-3 rounded-xl font-display font-bold text-sm cursor-pointer transition-all duration-200 hover:bg-amber-2 hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-amber-glow hover:shadow-amber-glow-lg"
           style={{
-            boxShadow: '0 4px 20px rgba(245, 158, 11, 0.3)',
+            width: '100%',
+            background: '#F59E0B',
+            color: '#050F1E',
+            border: 'none',
+            borderRadius: '10px',
+            padding: '13px',
+            fontFamily: 'var(--font-syne,sans-serif)',
+            fontSize: '0.92rem',
+            fontWeight: 700,
+            cursor: isGenerating ? 'not-allowed' : 'pointer',
+            opacity: isGenerating ? 0.6 : 1,
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            letterSpacing: '0.3px',
+            boxShadow: '0 4px 20px rgba(245,158,11,0.3)',
           }}
         >
-          <span>✨</span> {isGenerating ? 'Generating...' : 'Generate My Coupon'}
+          {btnLabel}
         </button>
 
-        {/* Coupon Preview */}
+        {/* Coupon preview */}
         <div
-          className="mt-3.5 rounded-2xl overflow-hidden border-[1.5px] border-teal/30 transition-all duration-400"
-          style={{ opacity: 1 }}
+          style={{
+            marginTop: '14px',
+            borderRadius: '12px',
+            overflow: 'hidden',
+            border: '1.5px solid rgba(13,148,136,0.3)',
+            transition: 'all 0.4s',
+          }}
         >
+          {/* Coupon head */}
           <div
-            className="px-4 py-3.5 relative overflow-hidden"
             style={{
-              background: `linear-gradient(135deg, ${activeCategory.from}, ${activeCategory.to})`,
+              padding: '14px 16px',
+              background: `linear-gradient(135deg,${cat.from},${cat.to})`,
+              position: 'relative',
+              overflow: 'hidden',
             }}
           >
-            <div
-              className="absolute top--5 right--5 w-30 h-30 bg-white/6 rounded-full"
-              style={{}}
-            />
-            <div className="text-xs font-bold text-white/70 mb-1">
+            <div style={{ position: 'absolute', top: '-20px', right: '-20px', width: '120px', height: '120px', background: 'rgba(255,255,255,0.06)', borderRadius: '50%' }} />
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', marginBottom: '3px' }}>
               {bizName.toUpperCase()}
             </div>
-            <div className="font-display text-4xl text-white tracking-tight leading-none font-bold">
+            <div style={{ fontFamily: 'var(--font-syne,sans-serif)', fontSize: '2.2rem', color: '#fff', letterSpacing: '-0.5px', lineHeight: 1 }}>
               {offer}
             </div>
-            <div className="text-xs text-white/65 mt-1">
-              {taglines[selectedCategory] || taglines.restaurant}
+            <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.65)', marginTop: '4px' }}>
+              {TAGLINES[selectedCat] ?? TAGLINES.restaurant}
             </div>
           </div>
 
-          {/* Coupon Footer */}
-          <div className="bg-navy-2 px-4 py-2.5 flex items-center justify-between">
+          {/* Coupon foot */}
+          <div style={{ background: '#0A0F1A', padding: '10px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div className="text-xs text-white/35 uppercase tracking-wider font-mono mb-0.5">
+              <div style={{ fontSize: '0.55rem', color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '2px' }}>
                 Coupon Code
               </div>
-              <div className="font-mono text-xs text-amber tracking-widest font-semibold">
+              <div style={{ fontFamily: 'var(--font-dm-mono,monospace)', fontSize: '0.75rem', color: '#F59E0B', letterSpacing: '2px' }}>
                 {generatedCode}
               </div>
             </div>
 
-            {/* QR Code Placeholder */}
-            <div className="w-10 h-10 bg-white rounded-md p-0.5 grid grid-cols-5 gap-0.5">
-              {generateQrBlocks().map((block, i) => (
-                <div
-                  key={i}
-                  className="rounded"
-                  style={{
-                    background: block
-                      ? activeCategory.from
-                      : '#fff',
-                  }}
-                />
+            {/* Decorative QR */}
+            <div style={{ width: '38px', height: '38px', background: 'white', borderRadius: '4px', padding: '3px', display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: '1.5px' }}>
+              {QR_PAT.map((b, i) => (
+                <div key={i} style={{ borderRadius: '1px', background: b ? cat.to : '#fff' }} />
               ))}
             </div>
           </div>

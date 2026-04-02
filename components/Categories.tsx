@@ -4,7 +4,7 @@ import { DEAL_CATEGORIES } from '@/lib/constants';
 
 export function Categories() {
   return (
-    <section className="py-24 px-[5%] bg-white" id="categories">
+    <section id="categories" style={{ background: '#FFFFFF', padding: '96px 5%' }}>
       <div className="reveal max-w-6xl mx-auto">
         <span className="inline-block font-mono text-xs font-medium text-teal uppercase tracking-wider mb-2">
           Browse by Category

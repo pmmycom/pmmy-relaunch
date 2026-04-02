@@ -13,7 +13,7 @@ export function Deals() {
   };
 
   return (
-    <section className="py-24 px-[5%] bg-off" id="deals">
+    <section id="deals" style={{ background: '#F0F4F8', padding: '96px 5%' }}>
       <div className="max-w-6xl mx-auto">
         <div className="reveal">
           <span className="inline-block font-mono text-xs font-medium text-teal uppercase tracking-wider mb-2">

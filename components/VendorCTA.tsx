@@ -3,7 +3,7 @@ import { APP_ROUTES, VENDOR_PERKS, PRICING_TIERS } from '@/lib/constants';
 
 export function VendorCTA() {
   return (
-    <section className="py-[100px] px-[5%] bg-navy relative overflow-hidden" id="vendors">
+    <section id="vendors" className="relative overflow-hidden" style={{ background: '#050F1E', padding: '100px 5%' }}>
       <div
         className="absolute inset-0 pointer-events-none"
         style={{

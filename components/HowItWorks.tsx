@@ -4,7 +4,7 @@ import { HOW_IT_WORKS } from '@/lib/constants';
 
 export function HowItWorks() {
   return (
-    <section className="py-24 px-[5%] bg-navy relative overflow-hidden" id="how">
+    <section id="how" className="relative overflow-hidden" style={{ background: '#050F1E', padding: '96px 5%' }}>
       <div
         className="absolute inset-0 pointer-events-none"
         style={{

@@ -58,7 +58,13 @@ export function TrustBar() {
   return (
     <div
       data-trust-bar
-      className="bg-navy-2 border-y border-teal/15 py-5 px-[5%] flex items-center justify-center gap-0 flex-wrap"
+      className="flex items-center justify-center flex-wrap"
+      style={{
+        background: '#0A1F38',
+        borderTop: '1px solid rgba(13,148,136,0.15)',
+        borderBottom: '1px solid rgba(13,148,136,0.15)',
+        padding: '22px 5%',
+      }}
     >
       {TRUST_STATS.map((stat) => (
         <div
