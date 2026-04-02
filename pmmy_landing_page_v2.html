@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PMMY.com — Post Marketing Materials Your Way</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Epilogue:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+
+/* ══ RESET & ROOT ═══════════════════════════════════════ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --navy:    #050F1E;
+  --navy2:   #0A1F38;
+  --teal:    #0D9488;
+  --teal2:   #14B8A6;
+  --teal3:   #5EEAD4;
+  --amber:   #F59E0B;
+  --amber2:  #FCD34D;
+  --white:   #FFFFFF;
+  --off:     #F0F4F8;
+  --text:    #1E293B;
+  --muted:   #64748B;
+  --border:  #E2E8F0;
+  --glow-t:  rgba(13,148,136,0.18);
+  --glow-a:  rgba(245,158,11,0.12);
+  --display: 'Syne', sans-serif;
+  --body:    'Epilogue', sans-serif;
+  --mono:    'DM Mono', monospace;
+}
+
+html { scroll-behavior: smooth; }
+body { font-family:var(--body); background:var(--white); color:var(--text); overflow-x:hidden; }
+
+/* ══ SCROLLBAR ══════════════════════════════════════════ */
+::-webkit-scrollbar { width:5px; }
+::-webkit-scrollbar-thumb { background:var(--teal); border-radius:99px; }
+::-webkit-scrollbar-track { background:var(--navy); }
+
+/* ══ NOISE LAYER ════════════════════════════════════════ */
+.noise {
+  position:fixed; inset:0; pointer-events:none; z-index:999; opacity:0.018;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ══ NAV ════════════════════════════════════════════════ */
+nav {
+  position:fixed; top:0; width:100%; z-index:100;
+  padding:0 5%;
+  display:flex; align-items:center; justify-content:space-between;
+  height:68px;
+  background:rgba(5,15,30,0.92);
+  backdrop-filter:blur(24px) saturate(180%);
+  border-bottom:1px solid rgba(13,148,136,0.2);
+  transition:all 0.3s;
+}
+nav.scrolled { height:58px; background:rgba(5,15,30,0.98); }
+
+.nav-left { display:flex; align-items:center; gap:2.5rem; }
+.nav-logo {
+  font-family:var(--display); font-size:1.5rem; color:var(--white);
+  letter-spacing:-0.5px; text-decoration:none;
+  display:flex; align-items:center; gap:2px;
+}
+.nav-logo .dot { color:var(--teal2); }
+.nav-logo .com { color:var(--teal3); font-size:0.95rem; }
+.nav-tagline {
+  font-size:0.65rem; color:rgba(255,255,255,0.3);
+  font-family:var(--mono); letter-spacing:0.5px;
+  border-left:1px solid rgba(255,255,255,0.1); padding-left:1rem;
+  display:none;
+}
+@media(min-width:900px) { .nav-tagline { display:block; } }
+
+.nav-links { display:flex; align-items:center; gap:1.6rem; }
+.nav-links a {
+  color:rgba(255,255,255,0.55); text-decoration:none;
+  font-size:0.88rem; font-weight:500; transition:color 0.2s;
+}
+.nav-links a:hover { color:var(--white); }
+.nav-cta {
+  background:var(--teal); color:var(--white);
+  padding:0.48rem 1.3rem; border-radius:7px;
+  font-weight:700; font-size:0.88rem; text-decoration:none;
+  transition:all 0.2s; border:none; cursor:pointer; font-family:var(--body);
+  box-shadow:0 0 20px rgba(13,148,136,0.35);
+}
+.nav-cta:hover { background:var(--teal2); box-shadow:0 0 28px rgba(13,148,136,0.5); }
+
+/* ══ HERO ════════════════════════════════════════════════ */
+.hero {
+  background:var(--navy);
+  min-height:100vh;
+  display:grid;
+  grid-template-columns:1fr 420px;
+  align-items:center;
+  gap:3rem;
+  padding:100px 5% 80px;
+  position:relative; overflow:hidden;
+}
+
+/* Mesh background */
+.hero::before {
+  content:'';
+  position:absolute; inset:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse 70% 60% at 70% 40%, rgba(13,148,136,0.13) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 50% at 15% 80%, rgba(245,158,11,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 40% at 90% 90%, rgba(13,148,136,0.06) 0%, transparent 60%);
+}
+
+/* Grid lines */
+.hero-grid {
+  position:absolute; inset:0; pointer-events:none;
+  background-image:
+    linear-gradient(rgba(13,148,136,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13,148,136,0.04) 1px, transparent 1px);
+  background-size:60px 60px;
+  mask-image:radial-gradient(ellipse 80% 80% at center, black 20%, transparent 80%);
+}
+
+.hero-content { position:relative; z-index:2; }
+
+.hero-eyebrow {
+  display:inline-flex; align-items:center; gap:8px;
+  background:rgba(13,148,136,0.12); border:1px solid rgba(20,184,166,0.3);
+  border-radius:99px; padding:5px 14px 5px 8px;
+  margin-bottom:1.8rem;
+  animation:fadeSlideUp 0.7s ease both;
+}
+.eyebrow-dot {
+  width:8px; height:8px; border-radius:50%; background:var(--teal2);
+  animation:breathe 2s ease-in-out infinite;
+  box-shadow:0 0 8px rgba(20,184,166,0.6);
+}
+@keyframes breathe { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(0.75);opacity:0.6} }
+.eyebrow-text {
+  font-size:0.72rem; font-weight:700; color:var(--teal3);
+  text-transform:uppercase; letter-spacing:1.5px; font-family:var(--mono);
+}
+
+.hero h1 {
+  font-family:var(--display);
+  font-size:clamp(3rem,5.5vw,5rem);
+  color:var(--white);
+  line-height:1.05;
+  letter-spacing:-1.5px;
+  margin-bottom:1.4rem;
+  animation:fadeSlideUp 0.7s 0.1s ease both;
+}
+.hero h1 .accent { color:var(--teal2); }
+.hero h1 .underline-word {
+  position:relative; display:inline-block;
+}
+.hero h1 .underline-word::after {
+  content:'';
+  position:absolute; bottom:-2px; left:0; right:0; height:3px;
+  background:linear-gradient(90deg, var(--amber), var(--amber2));
+  border-radius:99px;
+}
+
+.hero-sub {
+  font-size:1.12rem; color:rgba(255,255,255,0.55); line-height:1.75;
+  max-width:500px; margin-bottom:2.4rem;
+  animation:fadeSlideUp 0.7s 0.2s ease both;
+}
+
+.hero-actions {
+  display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:3.2rem;
+  animation:fadeSlideUp 0.7s 0.3s ease both;
+}
+.btn-primary {
+  background:var(--teal); color:var(--white);
+  padding:0.9rem 2rem; border-radius:9px; font-weight:700;
+  font-size:0.97rem; text-decoration:none; border:none; cursor:pointer;
+  font-family:var(--body);
+  transition:all 0.2s; display:inline-flex; align-items:center; gap:8px;
+  box-shadow:0 6px 28px rgba(13,148,136,0.45);
+  position:relative; overflow:hidden;
+}
+.btn-primary::after {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,0.1),transparent 70%);
+  transform:translateX(-100%); transition:transform 0.5s;
+}
+.btn-primary:hover { background:var(--teal2); transform:translateY(-2px); box-shadow:0 10px 36px rgba(13,148,136,0.55); }
+.btn-primary:hover::after { transform:translateX(100%); }
+.btn-ghost {
+  background:transparent; color:rgba(255,255,255,0.8);
+  padding:0.9rem 2rem; border-radius:9px; font-weight:600;
+  font-size:0.97rem; text-decoration:none; font-family:var(--body);
+  border:1.5px solid rgba(255,255,255,0.18); transition:all 0.2s;
+  display:inline-flex; align-items:center; gap:8px;
+}
+.btn-ghost:hover { border-color:rgba(255,255,255,0.5); color:var(--white); background:rgba(255,255,255,0.04); }
+
+.hero-proof {
+  display:flex; flex-wrap:wrap; gap:1.5rem;
+  animation:fadeSlideUp 0.7s 0.4s ease both;
+}
+.proof-item {
+  display:flex; align-items:center; gap:7px;
+  font-size:0.85rem; color:rgba(255,255,255,0.45);
+}
+.proof-check {
+  width:18px; height:18px; border-radius:50%;
+  background:rgba(13,148,136,0.2); border:1px solid rgba(13,148,136,0.4);
+  display:flex; align-items:center; justify-content:center;
+  color:var(--teal3); font-size:0.6rem; flex-shrink:0;
+}
+
+/* ── HERO RIGHT: COUPON GEN ──────────────────────────── */
+.hero-widget {
+  position:relative; z-index:2;
+  animation:fadeSlideUp 0.7s 0.2s ease both;
+}
+
+.widget-card {
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(13,148,136,0.25);
+  border-radius:18px; padding:22px;
+  backdrop-filter:blur(30px);
+  box-shadow:0 30px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.widget-header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:16px;
+}
+.widget-title {
+  font-family:var(--mono); font-size:0.65rem; font-weight:500;
+  color:var(--teal3); text-transform:uppercase; letter-spacing:2px;
+}
+.widget-status {
+  font-family:var(--mono); font-size:0.62rem; color:rgba(255,255,255,0.3);
+  background:rgba(255,255,255,0.05); padding:3px 9px; border-radius:99px;
+}
+.widget-input {
+  background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12);
+  border-radius:9px; padding:10px 14px; color:var(--white);
+  font-size:0.88rem; width:100%; margin-bottom:10px;
+  font-family:var(--body); outline:none; transition:border 0.2s;
+}
+.widget-input:focus { border-color:rgba(13,148,136,0.5); background:rgba(255,255,255,0.08); }
+.widget-input::placeholder { color:rgba(255,255,255,0.25); }
+
+.widget-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+.cat-chip {
+  background:rgba(255,255,255,0.05); border:1.5px solid rgba(255,255,255,0.1);
+  border-radius:8px; padding:9px 12px; cursor:pointer;
+  display:flex; align-items:center; gap:7px; transition:all 0.15s;
+}
+.cat-chip.active { border-color:var(--teal2); background:rgba(13,148,136,0.12); }
+.cat-chip-icon { font-size:1rem; }
+.cat-chip-label { font-size:0.75rem; font-weight:700; color:rgba(255,255,255,0.7); }
+
+.gen-btn {
+  width:100%; background:var(--amber); color:var(--navy);
+  border:none; border-radius:10px; padding:13px;
+  font-family:var(--display); font-size:0.92rem; font-weight:700;
+  cursor:pointer; transition:all 0.2s; letter-spacing:0.3px;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  box-shadow:0 4px 20px rgba(245,158,11,0.3);
+}
+.gen-btn:hover { background:var(--amber2); transform:translateY(-1px); box-shadow:0 8px 28px rgba(245,158,11,0.4); }
+.gen-btn:disabled { opacity:0.6; cursor:not-allowed; transform:none; }
+
+/* Coupon output */
+.coupon-out {
+  margin-top:14px; border-radius:12px; overflow:hidden;
+  border:1.5px solid rgba(13,148,136,0.3);
+  transition:all 0.4s; opacity:1;
+}
+.coupon-head {
+  padding:14px 16px;
+  background:linear-gradient(135deg,#C0392B,#E74C3C);
+  position:relative; overflow:hidden;
+}
+.coupon-head::after {
+  content:'';
+  position:absolute; top:-20px; right:-20px; width:120px; height:120px;
+  background:rgba(255,255,255,0.06); border-radius:50%;
+}
+.coupon-biz { font-size:0.72rem; font-weight:700; color:rgba(255,255,255,0.7); margin-bottom:3px; }
+.coupon-deal { font-family:var(--display); font-size:2.2rem; color:#fff; letter-spacing:-0.5px; line-height:1; }
+.coupon-tagline { font-size:0.7rem; color:rgba(255,255,255,0.65); margin-top:4px; }
+.coupon-foot {
+  background:#0A0F1A; padding:10px 16px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.coupon-code-label { font-size:0.55rem; color:rgba(255,255,255,0.35); text-transform:uppercase; letter-spacing:1px; margin-bottom:2px; }
+.coupon-code { font-family:var(--mono); font-size:0.75rem; color:var(--amber); letter-spacing:2px; }
+.coupon-qr {
+  width:38px; height:38px; background:white; border-radius:4px; padding:3px;
+  display:grid; grid-template-columns:repeat(5,1fr); gap:1.5px;
+}
+.qr-px { border-radius:1px; }
+
+@keyframes fadeSlideUp {
+  from { opacity:0; transform:translateY(22px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+/* ══ TRUST BAR ════════════════════════════════════════= */
+.trust-bar {
+  background:var(--navy2);
+  border-top:1px solid rgba(13,148,136,0.15);
+  border-bottom:1px solid rgba(13,148,136,0.15);
+  padding:22px 5%;
+  display:flex; align-items:center; justify-content:center;
+  gap:0; flex-wrap:wrap;
+}
+.trust-stat {
+  flex:1; min-width:140px; text-align:center;
+  padding:12px 20px;
+  position:relative;
+}
+.trust-stat:not(:last-child)::after {
+  content:''; position:absolute; right:0; top:50%;
+  transform:translateY(-50%); height:36px; width:1px;
+  background:rgba(255,255,255,0.08);
+}
+.trust-num {
+  font-family:var(--display); font-size:2rem; color:var(--white);
+  letter-spacing:-1px; line-height:1;
+}
+.trust-num .unit { color:var(--teal2); }
+.trust-label { font-size:0.72rem; color:rgba(255,255,255,0.35); margin-top:4px; font-family:var(--mono); letter-spacing:0.5px; }
+
+/* ══ SECTIONS COMMON ══════════════════════════════════ */
+.section-tag {
+  display:inline-block; font-family:var(--mono); font-size:0.68rem; font-weight:500;
+  color:var(--teal); text-transform:uppercase; letter-spacing:2px;
+  margin-bottom:10px;
+}
+.section-h {
+  font-family:var(--display); font-size:clamp(2rem,3.5vw,2.8rem);
+  color:var(--navy); letter-spacing:-0.5px; line-height:1.1;
+  margin-bottom:10px;
+}
+.section-sub { font-size:1.05rem; color:var(--muted); line-height:1.7; max-width:520px; }
+
+/* ══ CATEGORIES ════════════════════════════════════════ */
+.categories-section { padding:96px 5%; background:var(--white); }
+.cat-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:20px; margin-top:52px; }
+.cat-card {
+  background:var(--off); border:1.5px solid var(--border); border-radius:16px;
+  padding:28px 22px; cursor:pointer; transition:all 0.25s;
+  position:relative; overflow:hidden;
+}
+.cat-card::before {
+  content:''; position:absolute; inset:0; border-radius:16px;
+  background:linear-gradient(135deg,rgba(13,148,136,0),rgba(13,148,136,0.06));
+  opacity:0; transition:opacity 0.25s;
+}
+.cat-card:hover { border-color:var(--teal); transform:translateY(-4px); box-shadow:0 16px 40px rgba(13,148,136,0.12); }
+.cat-card:hover::before { opacity:1; }
+.cat-icon { font-size:2.4rem; margin-bottom:14px; display:block; }
+.cat-name { font-family:var(--display); font-size:1.05rem; color:var(--navy); margin-bottom:4px; }
+.cat-count { font-size:0.75rem; color:var(--teal); font-weight:600; font-family:var(--mono); }
+.cat-arrow {
+  position:absolute; bottom:18px; right:18px; width:30px; height:30px;
+  background:var(--off); border:1px solid var(--border); border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:0.7rem; color:var(--muted); transition:all 0.2s;
+}
+.cat-card:hover .cat-arrow { background:var(--teal); border-color:var(--teal); color:var(--white); }
+
+/* ══ HOW IT WORKS ══════════════════════════════════════ */
+.hiw-section {
+  padding:96px 5%;
+  background:var(--navy);
+  position:relative; overflow:hidden;
+}
+.hiw-section::before {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse 60% 80% at 0% 50%, rgba(13,148,136,0.1) 0%, transparent 60%),
+             radial-gradient(ellipse 60% 80% at 100% 50%, rgba(245,158,11,0.05) 0%, transparent 60%);
+}
+
+.hiw-section .section-h { color:var(--white); }
+.hiw-section .section-sub { color:rgba(255,255,255,0.45); }
+
+.steps-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:24px; margin-top:56px; position:relative; z-index:1; }
+.steps-grid::before {
+  content:''; position:absolute; top:38px; left:calc(33.333% + 12px); right:calc(33.333% + 12px);
+  height:1px; background:linear-gradient(90deg,var(--teal),var(--teal)); z-index:0;
+  border-top:1px dashed rgba(13,148,136,0.4);
+}
+
+.step-card {
+  background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07);
+  border-radius:16px; padding:28px; position:relative; z-index:1;
+  transition:all 0.25s;
+}
+.step-card:hover { border-color:rgba(13,148,136,0.35); background:rgba(13,148,136,0.06); transform:translateY(-4px); }
+.step-num {
+  font-family:var(--display); font-size:0.8rem; letter-spacing:1px;
+  color:var(--teal3); margin-bottom:14px;
+  width:40px; height:40px; border-radius:10px;
+  background:rgba(13,148,136,0.12); border:1px solid rgba(13,148,136,0.25);
+  display:flex; align-items:center; justify-content:center;
+}
+.step-title { font-family:var(--display); font-size:1.1rem; color:var(--white); margin-bottom:10px; }
+.step-desc { font-size:0.88rem; color:rgba(255,255,255,0.45); line-height:1.7; }
+.step-connector {
+  position:absolute; top:38px; right:-12px; z-index:2;
+  color:var(--teal); font-size:0.8rem; opacity:0.5;
+}
+
+/* ══ FEATURED DEALS ═══════════════════════════════════ */
+.deals-section { padding:96px 5%; background:var(--off); }
+.deals-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:24px; margin-top:52px; }
+
+.deal-card {
+  background:var(--white); border:1.5px solid var(--border); border-radius:16px;
+  overflow:hidden; transition:all 0.25s; cursor:pointer;
+}
+.deal-card:hover { transform:translateY(-5px); box-shadow:0 20px 50px rgba(0,0,0,0.1); border-color:var(--teal); }
+
+.deal-banner {
+  height:90px; display:flex; align-items:center; justify-content:center;
+  font-size:2.6rem; position:relative; overflow:hidden;
+}
+.deal-banner::before { content:''; position:absolute; inset:0; background:inherit; opacity:0.15; }
+.banner-rest { background:linear-gradient(135deg,#C0392B,#E74C3C); }
+.banner-retail { background:linear-gradient(135deg,#4C1D95,#7C3AED); }
+.banner-service { background:linear-gradient(135deg,#0F766E,#14B8A6); }
+
+.deal-body { padding:18px 18px 14px; }
+.deal-biz { font-size:0.7rem; color:var(--teal); font-weight:700; font-family:var(--mono); margin-bottom:5px; text-transform:uppercase; letter-spacing:0.5px; }
+.deal-title { font-family:var(--display); font-size:1rem; color:var(--navy); margin-bottom:10px; line-height:1.3; }
+.deal-discount {
+  font-family:var(--display); font-size:1.8rem; color:var(--navy); letter-spacing:-0.5px;
+  display:inline-block;
+}
+.deal-badge {
+  display:inline-block; background:rgba(13,148,136,0.08); color:var(--teal);
+  border:1px solid rgba(13,148,136,0.2); border-radius:99px;
+  font-size:0.6rem; font-weight:700; padding:2px 8px; margin-left:8px;
+  font-family:var(--mono); vertical-align:middle; text-transform:uppercase; letter-spacing:1px;
+}
+
+.deal-foot {
+  padding:12px 18px 16px; border-top:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between;
+}
+.deal-meta { font-size:0.72rem; color:var(--muted); }
+.deal-btn {
+  background:var(--navy); color:var(--white);
+  border:none; border-radius:7px; padding:7px 16px;
+  font-size:0.75rem; font-weight:700; cursor:pointer;
+  font-family:var(--body); transition:all 0.2s;
+}
+.deal-btn:hover { background:var(--teal); }
+
+/* ══ VENDOR CTA ════════════════════════════════════════ */
+.vendor-section {
+  padding:100px 5%;
+  background:var(--navy);
+  position:relative; overflow:hidden;
+}
+.vendor-section::before {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse 70% 70% at 50% 50%, rgba(13,148,136,0.08) 0%, transparent 70%);
+}
+.vendor-inner {
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:80px; align-items:center; position:relative; z-index:1;
+}
+.vendor-section .section-h { color:var(--white); }
+.vendor-section .section-sub { color:rgba(255,255,255,0.45); margin-bottom:2rem; }
+
+.perks { display:flex; flex-direction:column; gap:13px; margin-bottom:2.4rem; }
+.perk {
+  display:flex; align-items:center; gap:12px;
+  font-size:0.9rem; color:rgba(255,255,255,0.7);
+}
+.perk-icon {
+  width:24px; height:24px; border-radius:50%;
+  background:rgba(13,148,136,0.2); border:1px solid rgba(13,148,136,0.4);
+  display:flex; align-items:center; justify-content:center;
+  color:var(--teal3); font-size:0.7rem; flex-shrink:0;
+}
+
+/* Pricing cards */
+.pricing-stack { display:flex; flex-direction:column; gap:14px; }
+.price-card {
+  background:rgba(255,255,255,0.04); border:1.5px solid rgba(255,255,255,0.1);
+  border-radius:14px; padding:20px 24px;
+  display:flex; align-items:center; gap:20px; transition:all 0.2s;
+}
+.price-card:hover { border-color:rgba(13,148,136,0.3); background:rgba(13,148,136,0.05); }
+.price-card.featured {
+  background:rgba(13,148,136,0.1); border-color:var(--teal);
+  box-shadow:0 0 0 1px rgba(13,148,136,0.2), 0 8px 32px rgba(13,148,136,0.12);
+}
+.price-tier-badge {
+  font-family:var(--display); font-size:0.78rem; font-weight:600;
+  color:var(--white); min-width:80px;
+}
+.price-card.featured .price-tier-badge { color:var(--teal3); }
+.price-amount {
+  font-family:var(--display); font-size:1.6rem; color:var(--white);
+  letter-spacing:-0.5px; min-width:90px;
+}
+.price-mo { font-size:0.8rem; color:rgba(255,255,255,0.35); font-family:var(--body); }
+.price-desc { font-size:0.78rem; color:rgba(255,255,255,0.45); line-height:1.5; flex:1; }
+.price-popular {
+  background:var(--teal); color:var(--navy); font-size:0.6rem; font-weight:800;
+  padding:3px 9px; border-radius:99px; white-space:nowrap; font-family:var(--mono);
+  text-transform:uppercase; letter-spacing:1px;
+}
+
+/* ══ ETSY STRIP ════════════════════════════════════════ */
+.etsy-strip {
+  background:linear-gradient(135deg, #F1641E 0%, #E8540F 100%);
+  padding:56px 5%;
+  display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:2rem;
+}
+.etsy-text { }
+.etsy-eyebrow { font-family:var(--mono); font-size:0.68rem; color:rgba(255,255,255,0.6); letter-spacing:2px; text-transform:uppercase; margin-bottom:8px; }
+.etsy-h { font-family:var(--display); font-size:1.9rem; color:var(--white); letter-spacing:-0.5px; margin-bottom:6px; }
+.etsy-sub { font-size:0.92rem; color:rgba(255,255,255,0.75); }
+.etsy-cta { background:var(--white); color:#E8540F; padding:0.88rem 2rem; border-radius:9px; font-weight:800; font-size:0.95rem; text-decoration:none; font-family:var(--display); transition:all 0.2s; white-space:nowrap; box-shadow:0 4px 20px rgba(0,0,0,0.2); }
+.etsy-cta:hover { background:#FEF2EE; transform:translateY(-2px); }
+
+/* ══ FOOTER ════════════════════════════════════════════ */
+footer {
+  background:var(--navy); border-top:1px solid rgba(255,255,255,0.07);
+  padding:56px 5% 32px;
+}
+.footer-top {
+  display:flex; align-items:flex-start; justify-content:space-between;
+  flex-wrap:wrap; gap:2rem; margin-bottom:40px;
+  padding-bottom:40px; border-bottom:1px solid rgba(255,255,255,0.07);
+}
+.footer-brand { max-width:260px; }
+.footer-logo {
+  font-family:var(--display); font-size:1.6rem; color:var(--white);
+  letter-spacing:-0.5px; margin-bottom:8px;
+}
+.footer-logo span { color:var(--teal2); }
+.footer-tagline { font-size:0.75rem; color:rgba(255,255,255,0.35); font-family:var(--mono); }
+.footer-desc { font-size:0.82rem; color:rgba(255,255,255,0.35); line-height:1.7; margin-top:12px; }
+.footer-col-title { font-size:0.68rem; font-weight:700; color:rgba(255,255,255,0.5); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:14px; }
+.footer-links { list-style:none; display:flex; flex-direction:column; gap:9px; }
+.footer-links a { color:rgba(255,255,255,0.4); text-decoration:none; font-size:0.85rem; transition:color 0.2s; }
+.footer-links a:hover { color:var(--white); }
+.footer-bottom {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;
+}
+.footer-copy { font-size:0.78rem; color:rgba(255,255,255,0.25); font-family:var(--mono); }
+.footer-made { font-size:0.75rem; color:rgba(255,255,255,0.2); }
+
+/* ══ SCROLL REVEAL ═════════════════════════════════════ */
+.reveal {
+  opacity:0; transform:translateY(28px);
+  transition:opacity 0.65s ease, transform 0.65s ease;
+}
+.reveal.visible { opacity:1; transform:translateY(0); }
+.reveal-delay-1 { transition-delay:0.1s; }
+.reveal-delay-2 { transition-delay:0.2s; }
+.reveal-delay-3 { transition-delay:0.3s; }
+
+/* ══ RESPONSIVE ════════════════════════════════════════ */
+@media(max-width:1100px) {
+  .hero { grid-template-columns:1fr; padding-top:120px; }
+  .hero-widget { max-width:440px; }
+  .vendor-inner { grid-template-columns:1fr; gap:48px; }
+}
+@media(max-width:768px) {
+  .cat-grid { grid-template-columns:1fr 1fr; }
+  .steps-grid { grid-template-columns:1fr; }
+  .deals-grid { grid-template-columns:1fr; }
+  .trust-bar { gap:0; }
+  .steps-grid::before { display:none; }
+}
+
+</style>
+</head>
+<body>
+
+<div class="noise"></div>
+
+<!-- ══ NAV ══════════════════════════════════════════════ -->
+<nav id="navbar">
+  <div class="nav-left">
+    <a href="#" class="nav-logo">PMMY<span class="dot">.</span><span class="com">com</span></a>
+    <span class="nav-tagline">Post Marketing Materials Your Way</span>
+  </div>
+  <div class="nav-links">
+    <a href="#deals">Browse Deals</a>
+    <a href="#how">How It Works</a>
+    <a href="#vendors">For Businesses</a>
+    <a href="#" class="nav-cta">Get Started Free</a>
+  </div>
+</nav>
+
+
+<!-- ══ HERO ══════════════════════════════════════════════ -->
+<section class="hero" id="hero">
+  <div class="hero-grid"></div>
+
+  <div class="hero-content">
+    <div class="hero-eyebrow">
+      <span class="eyebrow-dot"></span>
+      <span class="eyebrow-text">Now live in Columbia, MD</span>
+    </div>
+
+    <h1>
+      Find the Best<br>
+      <span class="underline-word">Local Deals</span><br>
+      <span class="accent">Near You</span>
+    </h1>
+
+    <p class="hero-sub">
+      PMMY connects shoppers with AI-powered coupons from local restaurants, shops, and Etsy sellers — all in one place, completely free.
+    </p>
+
+    <div class="hero-actions">
+      <a href="#deals" class="btn-primary">🔍 Browse Deals Near Me</a>
+      <a href="#vendors" class="btn-ghost">Post My Deal Free →</a>
+    </div>
+
+    <div class="hero-proof">
+      <div class="proof-item"><div class="proof-check">✓</div> Zero cost for businesses</div>
+      <div class="proof-item"><div class="proof-check">✓</div> AI coupon in 60 seconds</div>
+      <div class="proof-item"><div class="proof-check">✓</div> New deals every hour</div>
+    </div>
+  </div>
+
+  <!-- AI Coupon Generator Widget -->
+  <div class="hero-widget">
+    <div class="widget-card">
+      <div class="widget-header">
+        <span class="widget-title">⚡ AI Coupon Generator</span>
+        <span class="widget-status" id="w-status">Ready</span>
+      </div>
+
+      <input class="widget-input" id="w-biz" type="text" placeholder="Business name (e.g. Joe's Pizza)" value="Joe's Pizza"/>
+      <input class="widget-input" id="w-offer" type="text" placeholder="Your deal (e.g. 20% OFF All Orders)" value="$5 OFF Any Slice + Drink"/>
+
+      <div class="widget-row">
+        <div class="cat-chip active" onclick="pickCat(this,'rest','🍕','#C0392B','#E74C3C')">
+          <span class="cat-chip-icon">🍽️</span>
+          <span class="cat-chip-label">Restaurant</span>
+        </div>
+        <div class="cat-chip" onclick="pickCat(this,'retail','👗','#4C1D95','#7C3AED')">
+          <span class="cat-chip-icon">🛍️</span>
+          <span class="cat-chip-label">Retail</span>
+        </div>
+        <div class="cat-chip" onclick="pickCat(this,'service','✂️','#0F766E','#14B8A6')">
+          <span class="cat-chip-icon">🔧</span>
+          <span class="cat-chip-label">Service</span>
+        </div>
+        <div class="cat-chip" onclick="pickCat(this,'grocery','🥦','#15803D','#22C55E')">
+          <span class="cat-chip-icon">🥦</span>
+          <span class="cat-chip-label">Grocery</span>
+        </div>
+      </div>
+
+      <button class="gen-btn" id="gen-btn" onclick="generateCoupon()">
+        <span>✨</span> Generate My Coupon
+      </button>
+
+      <!-- Coupon Preview -->
+      <div class="coupon-out" id="coupon-out">
+        <div class="coupon-head" id="coupon-head" style="background:linear-gradient(135deg,#C0392B,#E74C3C)">
+          <div class="coupon-biz" id="c-biz">JOE'S PIZZA</div>
+          <div class="coupon-deal" id="c-deal">$5 OFF</div>
+          <div class="coupon-tagline" id="c-tag">Any Slice + Drink · Dine-in or Takeout</div>
+        </div>
+        <div class="coupon-foot">
+          <div>
+            <div class="coupon-code-label">Coupon Code</div>
+            <div class="coupon-code" id="c-code">PMMY-JP5X2R</div>
+          </div>
+          <div class="coupon-qr" id="c-qr">
+            <!-- filled by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══ TRUST BAR ══════════════════════════════════════════ -->
+<div class="trust-bar">
+  <div class="trust-stat">
+    <div class="trust-num"><span id="t1">0</span><span class="unit">+</span></div>
+    <div class="trust-label">Local Businesses</div>
+  </div>
+  <div class="trust-stat">
+    <div class="trust-num"><span id="t2">0</span><span class="unit">+</span></div>
+    <div class="trust-label">Active Deals</div>
+  </div>
+  <div class="trust-stat">
+    <div class="trust-num"><span class="unit">$</span><span id="t3">0</span></div>
+    <div class="trust-label">Cost to Businesses</div>
+  </div>
+  <div class="trust-stat">
+    <div class="trust-num"><span id="t4">0</span><span class="unit">K+</span></div>
+    <div class="trust-label">Coupons Redeemed</div>
+  </div>
+</div>
+
+
+<!-- ══ CATEGORIES ══════════════════════════════════════════ -->
+<section class="categories-section" id="categories">
+  <div class="reveal">
+    <span class="section-tag">Browse by Category</span>
+    <h2 class="section-h">What Are You<br>Shopping For?</h2>
+    <p class="section-sub">From your neighborhood restaurant to local Etsy makers — find deals that matter to you.</p>
+  </div>
+
+  <div class="cat-grid">
+    <div class="cat-card reveal reveal-delay-1">
+      <span class="cat-icon">🍽️</span>
+      <div class="cat-name">Restaurants</div>
+      <div class="cat-count">284 active deals</div>
+      <div class="cat-arrow">→</div>
+    </div>
+    <div class="cat-card reveal reveal-delay-2">
+      <span class="cat-icon">🛍️</span>
+      <div class="cat-name">Retail & Clothing</div>
+      <div class="cat-count">156 active deals</div>
+      <div class="cat-arrow">→</div>
+    </div>
+    <div class="cat-card reveal reveal-delay-3">
+      <span class="cat-icon">🔧</span>
+      <div class="cat-name">Services</div>
+      <div class="cat-count">98 active deals</div>
+      <div class="cat-arrow">→</div>
+    </div>
+    <div class="cat-card reveal" style="transition-delay:0.4s">
+      <span class="cat-icon">🥦</span>
+      <div class="cat-name">Groceries & Produce</div>
+      <div class="cat-count">72 active deals</div>
+      <div class="cat-arrow">→</div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══ HOW IT WORKS ══════════════════════════════════════ -->
+<section class="hiw-section" id="how">
+  <div class="reveal">
+    <span class="section-tag" style="color:var(--teal3)">How It Works</span>
+    <h2 class="section-h">Simple for<br>Everyone</h2>
+    <p class="section-sub">Whether you're a shopper or a business owner, PMMY makes it effortless.</p>
+  </div>
+
+  <div class="steps-grid">
+    <div class="step-card reveal reveal-delay-1">
+      <div class="step-num">01</div>
+      <div class="step-title">Sign Up Free in 2 Minutes</div>
+      <div class="step-desc">Enter your business name, category, and your best deal. No design skills or credit card required. Ever.</div>
+    </div>
+    <div class="step-card reveal reveal-delay-2">
+      <div class="step-num">02</div>
+      <div class="step-title">AI Generates Your Coupon</div>
+      <div class="step-desc">Our AI writes your headline, tagline, and coupon code in under 60 seconds — then publishes it live to the PMMY deals feed.</div>
+    </div>
+    <div class="step-card reveal reveal-delay-3">
+      <div class="step-num">03</div>
+      <div class="step-title">Customers Find & Redeem</div>
+      <div class="step-desc">Nearby buyers find your deal, scan the QR code, and walk in — or click through to your Etsy shop. You track every redemption free.</div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══ FEATURED DEALS ══════════════════════════════════════ -->
+<section class="deals-section" id="deals">
+  <div class="reveal">
+    <span class="section-tag">Featured Today</span>
+    <h2 class="section-h">Hot Deals Near You</h2>
+    <p class="section-sub">Updated in real-time. New deals posted every hour by local businesses.</p>
+  </div>
+
+  <div class="deals-grid">
+    <div class="deal-card reveal reveal-delay-1">
+      <div class="deal-banner banner-rest">🍕</div>
+      <div class="deal-body">
+        <div class="deal-biz">Mario's Pizzeria · Italian</div>
+        <div class="deal-title">Lunch Special — Any Slice + Drink</div>
+        <div class="deal-discount">30% OFF <span class="deal-badge">Today Only</span></div>
+      </div>
+      <div class="deal-foot">
+        <span class="deal-meta">⏱ Valid 11am–3pm</span>
+        <button class="deal-btn" onclick="this.textContent='✓ Copied!';setTimeout(()=>this.textContent='Get Deal',1800)">Get Deal</button>
+      </div>
+    </div>
+
+    <div class="deal-card reveal reveal-delay-2">
+      <div class="deal-banner banner-retail">👗</div>
+      <div class="deal-body">
+        <div class="deal-biz">Dahlia Boutique · Fashion</div>
+        <div class="deal-title">Clearance Sale — All Summer Items</div>
+        <div class="deal-discount">50% OFF <span class="deal-badge">Weekend</span></div>
+      </div>
+      <div class="deal-foot">
+        <span class="deal-meta">⏱ This weekend only</span>
+        <button class="deal-btn" onclick="this.textContent='✓ Copied!';setTimeout(()=>this.textContent='Get Deal',1800)">Get Deal</button>
+      </div>
+    </div>
+
+    <div class="deal-card reveal reveal-delay-3">
+      <div class="deal-banner banner-service">✂️</div>
+      <div class="deal-body">
+        <div class="deal-biz">Cuts & Style · Salon</div>
+        <div class="deal-title">First-Time Visit — Haircut & Style</div>
+        <div class="deal-discount">$15 OFF <span class="deal-badge">New Customers</span></div>
+      </div>
+      <div class="deal-foot">
+        <span class="deal-meta">⏱ New customers only</span>
+        <button class="deal-btn" onclick="this.textContent='✓ Copied!';setTimeout(()=>this.textContent='Get Deal',1800)">Get Deal</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══ ETSY STRIP ══════════════════════════════════════════ -->
+<div class="etsy-strip reveal">
+  <div class="etsy-text">
+    <div class="etsy-eyebrow">🏪 Etsy Sellers</div>
+    <div class="etsy-h">Your shop is ready.<br>Now let's get your first sale.</div>
+    <div class="etsy-sub">PMMY drives local buyers to your Etsy listings — for free. 4 months of Premium included for early sign-ups.</div>
+  </div>
+  <a href="#vendors" class="etsy-cta">Connect My Etsy Shop →</a>
+</div>
+
+
+<!-- ══ VENDOR CTA ══════════════════════════════════════════ -->
+<section class="vendor-section" id="vendors">
+  <div class="vendor-inner">
+    <div>
+      <span class="section-tag" style="color:var(--teal3)">For Business Owners</span>
+      <h2 class="section-h reveal">Start Reaching<br>Local Customers<br>For Free</h2>
+      <p class="section-sub reveal">No credit card. No design skills. No ad budget required. Your first deal goes live in under 5 minutes.</p>
+
+      <div class="perks reveal">
+        <div class="perk"><div class="perk-icon">✓</div> Free AI coupon generator — professional results instantly</div>
+        <div class="perk"><div class="perk-icon">✓</div> Post your first deal in under 5 minutes</div>
+        <div class="perk"><div class="perk-icon">✓</div> 4 months free Premium for early sign-ups</div>
+        <div class="perk"><div class="perk-icon">✓</div> Etsy & Shopify integration — sync your listings</div>
+        <div class="perk"><div class="perk-icon">✓</div> Real-time redemption analytics dashboard</div>
+      </div>
+
+      <a href="#" class="btn-primary reveal" style="margin-top:0.5rem">Post My First Deal Free →</a>
+    </div>
+
+    <div class="pricing-stack reveal">
+      <div class="price-card">
+        <div>
+          <div class="price-tier-badge">Free</div>
+        </div>
+        <div>
+          <div class="price-amount">$0 <span class="price-mo">/mo</span></div>
+        </div>
+        <div class="price-desc">1 deal post per month · Basic AI coupon · Standard listing placement</div>
+      </div>
+      <div class="price-card">
+        <div>
+          <div class="price-tier-badge">Basic</div>
+        </div>
+        <div>
+          <div class="price-amount">$10 <span class="price-mo">/mo</span></div>
+        </div>
+        <div class="price-desc">1 product ad · 3 AI coupons/month · Priority placement in feed</div>
+      </div>
+      <div class="price-card featured">
+        <div>
+          <div class="price-tier-badge">Premium</div>
+          <div class="price-popular">Most Popular</div>
+        </div>
+        <div>
+          <div class="price-amount">$20 <span class="price-mo">/mo</span></div>
+        </div>
+        <div class="price-desc">Unlimited deals · Time-of-day automation · Featured placement · Full analytics · Etsy/Shopify sync</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ══ FOOTER ════════════════════════════════════════════ -->
+<footer>
+  <div class="footer-top">
+    <div class="footer-brand">
+      <div class="footer-logo">PMMY<span>.com</span></div>
+      <div class="footer-tagline">Post Marketing Materials Your Way</div>
+      <div class="footer-desc">The free local deals platform for small businesses, Etsy sellers, and deal-seeking shoppers. Columbia, MD.</div>
+    </div>
+    <div>
+      <div class="footer-col-title">Platform</div>
+      <ul class="footer-links">
+        <li><a href="#">Browse Deals</a></li>
+        <li><a href="#">AI Coupon Generator</a></li>
+        <li><a href="#">Vendor Dashboard</a></li>
+        <li><a href="#">PMMYDeals.com</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-col-title">For Businesses</div>
+      <ul class="footer-links">
+        <li><a href="#">Post a Deal</a></li>
+        <li><a href="#">Etsy Sellers</a></li>
+        <li><a href="#">Shopify Integration</a></li>
+        <li><a href="#">Pricing</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-col-title">Company</div>
+      <ul class="footer-links">
+        <li><a href="#">About PMMY</a></li>
+        <li><a href="#">Contact</a></li>
+        <li><a href="#">Privacy Policy</a></li>
+        <li><a href="#">Terms of Service</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div class="footer-copy">© 2026 PMMY.com · All rights reserved</div>
+    <div class="footer-made">Post Marketing Materials Your Way</div>
+  </div>
+</footer>
+
+
+<script>
+// ── NAV SCROLL EFFECT ─────────────────────────────────
+window.addEventListener('scroll', () => {
+  document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 40);
+});
+
+// ── CAT SELECTION ────────────────────────────────────
+let activeCat = { type:'rest', emoji:'🍕', c1:'#C0392B', c2:'#E74C3C' };
+function pickCat(el, type, emoji, c1, c2) {
+  document.querySelectorAll('.cat-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  activeCat = { type, emoji, c1, c2 };
+}
+
+// ── QR GENERATOR (decorative) ────────────────────────
+function makeQR(c1='#0D9488', c2='#fff') {
+  const pat = [1,0,1,1,0,0,1,0,1,0,1,1,0,1,0,1,1,0,0,1,0,1,0,0,1];
+  const qr = document.getElementById('c-qr');
+  qr.innerHTML = '';
+  pat.forEach(b => {
+    const px = document.createElement('div');
+    px.className = 'qr-px';
+    px.style.background = b ? c1 : c2;
+    qr.appendChild(px);
+  });
+}
+
+// ── COUPON GENERATOR ─────────────────────────────────
+function generateCode(biz) {
+  const initials = biz.trim().split(/\s+/).map(w=>w[0]||'').join('').toUpperCase().slice(0,2).padEnd(2,'X');
+  const suffix   = Math.random().toString(36).substring(2,6).toUpperCase();
+  return `PMMY-${initials}${suffix}`;
+}
+const TAGLINES = {
+  rest:    'Dine-in or takeout · Limited time offer',
+  retail:  'In-store or online · While supplies last',
+  service: 'New & returning customers welcome',
+  grocery: 'Fresh savings · Available today only',
+};
+const HEADS = {
+  rest:    'Fill your table for less',
+  retail:  'Exclusive store deal',
+  service: 'New customer special',
+  grocery: 'Fresh savings daily',
+};
+
+async function generateCoupon() {
+  const btn    = document.getElementById('gen-btn');
+  const status = document.getElementById('w-status');
+  const biz    = document.getElementById('w-biz').value.trim()   || 'My Business';
+  const offer  = document.getElementById('w-offer').value.trim() || '20% OFF';
+
+  btn.disabled = true;
+  const steps = ['Analyzing…', 'Writing copy…', 'Selecting colors…', 'Generating code…', 'Rendering…'];
+  for (const s of steps) {
+    status.textContent = s;
+    await sleep(420);
+  }
+
+  // Update coupon
+  document.getElementById('c-biz').textContent   = biz.toUpperCase();
+  document.getElementById('c-deal').textContent  = offer;
+  document.getElementById('c-tag').textContent   = TAGLINES[activeCat.type];
+  document.getElementById('c-code').textContent  = generateCode(biz);
+  document.getElementById('coupon-head').style.background =
+    `linear-gradient(135deg,${activeCat.c1},${activeCat.c2})`;
+  makeQR(activeCat.c2 === '#E74C3C' ? '#fff' : activeCat.c2, activeCat.c1);
+
+  const out = document.getElementById('coupon-out');
+  out.style.opacity = '0'; out.style.transform = 'scale(0.97)';
+  out.style.transition = 'all 0.4s ease';
+  await sleep(50);
+  out.style.opacity = '1'; out.style.transform = 'scale(1)';
+
+  status.textContent = '✓ Generated!';
+  btn.disabled = false;
+  btn.innerHTML = '<span>↻</span> Regenerate';
+  setTimeout(() => {
+    status.textContent = 'Ready';
+    btn.innerHTML = '<span>✨</span> Generate My Coupon';
+  }, 4000);
+}
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+// ── INITIAL QR ───────────────────────────────────────
+makeQR('#fff','#C0392B');
+
+// ── TRUST COUNTER ANIMATION ──────────────────────────
+const targets = { t1:500, t2:2400, t3:0, t4:12 };
+function animateCounter(id, target, duration=1600) {
+  const el = document.getElementById(id);
+  const start = Date.now();
+  const tick = () => {
+    const p = Math.min((Date.now()-start)/duration, 1);
+    const ease = 1-Math.pow(1-p,3);
+    el.textContent = Math.round(ease*target).toLocaleString();
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+// ── SCROLL REVEAL ────────────────────────────────────
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      // trigger counters when trust bar is visible
+      if (e.target.classList.contains('trust-bar') || e.target.closest('.trust-bar')) {
+        animateCounter('t1',500); animateCounter('t2',2400);
+        animateCounter('t3',0,1); animateCounter('t4',12);
+      }
+      io.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.15 });
+
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+// Trust bar counter trigger
+const trustBar = document.querySelector('.trust-bar');
+const tio = new IntersectionObserver(([e]) => { if(e.isIntersecting){ animateCounter('t1',500); animateCounter('t2',2400); animateCounter('t3',0,1); animateCounter('t4',12); tio.disconnect(); } }, {threshold:0.5});
+tio.observe(trustBar);
+</script>
+</body>
+</html>

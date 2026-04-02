@@ -21,15 +21,17 @@ export function Categories() {
         {DEAL_CATEGORIES.map((cat, i) => (
           <div
             key={cat.type}
-            className={`reveal reveal-delay-${i + 1} bg-off border-2 border-border rounded-2xl p-7 cursor-pointer transition-all duration-300 relative overflow-hidden hover:border-teal hover:shadow-lg hover:-translate-y-1`}
+            className={`group reveal reveal-delay-${i + 1} bg-off border-[1.5px] border-border rounded-2xl p-7 cursor-pointer transition-all duration-300 relative overflow-hidden hover:border-teal hover:-translate-y-1`}
+            style={{ ['--tw-shadow' as string]: 'none' }}
+            onMouseEnter={(e) => (e.currentTarget.style.boxShadow = '0 16px 40px rgba(13,148,136,0.12)')}
+            onMouseLeave={(e) => (e.currentTarget.style.boxShadow = 'none')}
           >
-            <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-teal/0 to-teal/6 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-            <span className="block text-3xl mb-3">{cat.icon}</span>
-            <div className="font-display text-lg text-navy mb-1">{cat.name}</div>
-            <div className="text-xs text-teal font-semibold font-mono tracking-wide">
+            <span className="block text-[2.4rem] mb-3.5">{cat.icon}</span>
+            <div className="font-display text-[1.05rem] text-navy mb-1">{cat.name}</div>
+            <div className="text-[0.75rem] text-teal font-semibold font-mono tracking-wide">
               {cat.count} active deals
             </div>
-            <div className="absolute bottom-4 right-4 w-7 h-7 bg-off border border-border rounded-full flex items-center justify-center text-xs text-muted transition-all duration-200 group-hover:bg-teal group-hover:border-teal group-hover:text-white">
+            <div className="absolute bottom-[18px] right-[18px] w-[30px] h-[30px] bg-off border border-border rounded-full flex items-center justify-center text-xs text-muted transition-all duration-200 group-hover:bg-teal group-hover:border-teal group-hover:text-white">
               →
             </div>
           </div>

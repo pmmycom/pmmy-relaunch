@@ -70,7 +70,7 @@ export function TrustBar() {
               : 'none',
           }}
         >
-          <div className="font-display text-2xl text-white tracking-tight leading-none">
+          <div className="font-display text-[2rem] text-white tracking-[-1px] leading-none">
             {stat.prefix && <span className="text-teal-2">{stat.prefix}</span>}
             <span>{stat.id === 't1' ? counts.t1 : stat.id === 't2' ? counts.t2 : stat.id === 't3' ? counts.t3 : counts.t4}</span>
             {stat.suffix && <span className="text-teal-2">{stat.suffix}</span>}

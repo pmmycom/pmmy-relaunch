@@ -44,6 +44,17 @@
   }
 }
 
+/* Hero responsive */
+@media (max-width: 1100px) {
+  .hero-section {
+    grid-template-columns: 1fr !important;
+    padding-top: 120px !important;
+  }
+  .hero-section .hero-widget {
+    max-width: 440px;
+  }
+}
+
 /* Noise texture overlay */
 .noise {
   position: fixed;

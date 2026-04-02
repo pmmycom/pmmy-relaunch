@@ -1,118 +1,105 @@
-'use client';
-
 import Link from 'next/link';
 import { APP_ROUTES, VENDOR_PERKS, PRICING_TIERS } from '@/lib/constants';
 
 export function VendorCTA() {
   return (
-    <section className="py-24 px-[5%] bg-navy relative overflow-hidden" id="vendors">
+    <section className="py-[100px] px-[5%] bg-navy relative overflow-hidden" id="vendors">
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse 70% 70% at 50% 50%, rgba(13, 148, 136, 0.08) 0%, transparent 70%)',
+            'radial-gradient(ellipse 70% 70% at 50% 50%, rgba(13,148,136,0.08) 0%, transparent 70%)',
         }}
       />
 
       <div className="max-w-6xl mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
+        {/* Left — vendor pitch */}
         <div>
-          <span className="inline-block font-mono text-xs font-medium text-teal-3 uppercase tracking-wider mb-2">
+          <span className="inline-block font-mono text-[0.68rem] font-medium text-teal-3 uppercase tracking-widest mb-2.5">
             For Business Owners
           </span>
-          <h2 className="reveal font-display text-4xl md:text-5xl text-white tracking-tight leading-tight mb-2">
+          <h2 className="reveal font-display text-[clamp(2rem,3.5vw,2.8rem)] text-white tracking-tight leading-[1.1] mb-2.5">
             Start Reaching<br />Local Customers<br />For Free
           </h2>
-          <p className="reveal text-lg text-white/45 leading-relaxed mb-8">
+          <p className="reveal text-[1.05rem] text-white/45 leading-relaxed mb-8">
             No credit card. No design skills. No ad budget required. Your first deal goes live in
             under 5 minutes.
           </p>
 
-          <div className="reveal space-y-3 mb-8">
+          {/* Perks */}
+          <div className="reveal flex flex-col gap-3 mb-10">
             {VENDOR_PERKS.map((perk, i) => (
-              <div key={i} className="flex items-center gap-3 text-white/70">
+              <div key={i} className="flex items-center gap-3 text-white/70 text-[0.9rem]">
                 <div
-                  className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 text-xs text-teal-3 font-bold"
+                  className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 text-teal-3 text-[0.7rem]"
                   style={{
-                    background: 'rgba(13, 148, 136, 0.2)',
-                    border: '1px solid rgba(13, 148, 136, 0.4)',
+                    background: 'rgba(13,148,136,0.2)',
+                    border: '1px solid rgba(13,148,136,0.4)',
                   }}
                 >
                   ✓
                 </div>
-                <span className="text-sm">{perk}</span>
+                {perk}
               </div>
             ))}
           </div>
 
           <Link
             href={APP_ROUTES.SIGNUP}
-            className="reveal inline-block bg-teal text-white px-8 py-3 rounded-lg font-bold text-base transition-all duration-200 hover:bg-teal-2 hover:-translate-y-1 shadow-teal-glow hover:shadow-teal-glow-lg"
+            className="reveal inline-flex items-center gap-2 bg-teal text-white px-8 py-[0.9rem] rounded-lg font-bold text-[0.97rem] transition-all duration-200 hover:bg-teal-2 hover:-translate-y-0.5"
+            style={{ boxShadow: '0 6px 28px rgba(13,148,136,0.45)' }}
           >
             Post My First Deal Free →
           </Link>
         </div>
 
-        {/* Pricing Stack */}
-        <div className="reveal space-y-3">
+        {/* Right — pricing stack */}
+        <div className="reveal flex flex-col gap-3.5">
           {PRICING_TIERS.map((tier) => (
             <div
               key={tier.tier}
-              className={`rounded-2xl p-5 transition-all duration-300 ${
+              className={`flex items-center gap-5 rounded-[14px] px-6 py-5 transition-all duration-200 ${
                 tier.featured
-                  ? 'bg-teal/10 border-2 border-teal shadow-lg'
-                  : 'bg-white/4 border border-white/10 hover:border-teal/30 hover:bg-teal/5'
+                  ? 'border border-teal bg-teal/10'
+                  : 'border border-white/10 bg-white/4 hover:border-teal/30 hover:bg-teal/5'
               }`}
+              style={
+                tier.featured
+                  ? { boxShadow: '0 0 0 1px rgba(13,148,136,0.2), 0 8px 32px rgba(13,148,136,0.12)' }
+                  : {}
+              }
             >
-              <div className="flex items-center gap-5">
-                <div>
-                  <div className="font-display text-sm font-semibold text-white min-w-fit">
-                    {tier.tier}
-                  </div>
-                </div>
-                <div>
-                  <div className="font-display text-2xl text-white tracking-tight font-semibold min-w-fit">
-                    ${tier.price} <span className="text-xs text-white/35 font-body">/mo</span>
-                  </div>
+              {/* Tier name + popular badge */}
+              <div className="min-w-[80px]">
+                <div
+                  className={`font-display text-[0.78rem] font-semibold ${
+                    tier.featured ? 'text-teal-3' : 'text-white'
+                  }`}
+                >
+                  {tier.tier}
                 </div>
                 {tier.popular && (
-                  <span className="ml-auto bg-teal text-navy text-xs font-bold px-3 py-1 rounded-full font-mono uppercase tracking-widest whitespace-nowrap">
+                  <div className="mt-1 inline-block bg-teal text-navy text-[0.6rem] font-extrabold px-2 py-0.5 rounded-full font-mono uppercase tracking-widest whitespace-nowrap">
                     Most Popular
-                  </span>
+                  </div>
                 )}
-                <div className="text-xs text-white/45 line-clamp-2 font-body">
-                  {tier.features.join(' · ')}
-                </div>
+              </div>
+
+              {/* Price */}
+              <div className="min-w-[90px]">
+                <span className="font-display text-[1.6rem] text-white tracking-tight leading-none">
+                  ${tier.price}
+                </span>
+                <span className="text-[0.8rem] text-white/35 font-body ml-0.5">/mo</span>
+              </div>
+
+              {/* Description */}
+              <div className="flex-1 text-[0.78rem] text-white/45 leading-relaxed">
+                {tier.features.join(' · ')}
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      {/* Etsy Strip CTA */}
-      <div
-        className="mt-24 rounded-2xl py-14 px-8 flex flex-col md:flex-row items-center justify-between gap-6 reveal"
-        style={{
-          background: 'linear-gradient(135deg, #F1641E 0%, #E8540F 100%)',
-        }}
-      >
-        <div>
-          <div className="font-mono text-xs text-white/60 uppercase tracking-widest mb-1">
-            🏪 Etsy Sellers
-          </div>
-          <h3 className="font-display text-2xl text-white tracking-tight mb-1">
-            Your shop is ready.<br />Now let's get your first sale.
-          </h3>
-          <p className="text-sm text-white/75">
-            PMMY drives local buyers to your Etsy listings — for free. 4 months of Premium
-            included for early sign-ups.
-          </p>
-        </div>
-        <Link
-          href={APP_ROUTES.SIGNUP}
-          className="whitespace-nowrap bg-white text-orange-600 px-8 py-3 rounded-lg font-bold text-base transition-all duration-200 hover:bg-orange-50 hover:-translate-y-1 shadow-lg"
-        >
-          Connect My Etsy Shop →
-        </Link>
       </div>
     </section>
   );

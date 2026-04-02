@@ -19,15 +19,10 @@ export function Navigation() {
 
   return (
     <nav
-      className={`fixed top-0 w-full z-100 px-[5%] flex items-center justify-between h-[68px] transition-all duration-300 ${
-        isScrolled
-          ? 'bg-navy/98 backdrop-blur-2xl border-b border-teal/20'
-          : 'bg-navy/92 backdrop-blur-2xl border-b border-teal/20'
-      }`}
+      className="fixed top-0 w-full z-[100] px-[5%] flex items-center justify-between transition-all duration-300 border-b border-teal/20"
       style={{
-        background: isScrolled
-          ? 'rgba(5, 15, 30, 0.98)'
-          : 'rgba(5, 15, 30, 0.92)',
+        height: isScrolled ? '58px' : '68px',
+        background: isScrolled ? 'rgba(5,15,30,0.98)' : 'rgba(5,15,30,0.92)',
         backdropFilter: 'blur(24px) saturate(180%)',
       }}
     >

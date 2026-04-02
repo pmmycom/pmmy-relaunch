@@ -93,18 +93,23 @@ export function CouponWidget() {
 
         {/* Category Chips */}
         <div className="grid grid-cols-2 gap-2.5 mb-2.5">
-          {Object.entries(CATEGORY_GRADIENTS).map(([key, cat]) => (
+          {([
+            { key: 'restaurant', icon: '🍽️', label: 'Restaurant' },
+            { key: 'retail',     icon: '🛍️', label: 'Retail' },
+            { key: 'service',    icon: '🔧', label: 'Service' },
+            { key: 'grocery',    icon: '🥦', label: 'Grocery' },
+          ] as const).map(({ key, icon, label }) => (
             <button
               key={key}
               onClick={() => setSelectedCategory(key)}
-              className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border-[1.5px] transition-all duration-150 text-xs font-bold ${
+              className={`flex items-center gap-[7px] px-3 py-[9px] rounded-lg border-[1.5px] cursor-pointer transition-all duration-150 ${
                 selectedCategory === key
                   ? 'border-teal-2 bg-teal/12'
                   : 'border-white/10 bg-white/5'
               }`}
             >
-              <span className="text-base">{cat.emoji}</span>
-              <span className="text-white/70">{cat.label}</span>
+              <span className="text-base">{icon}</span>
+              <span className="text-[0.75rem] font-bold text-white/70">{label}</span>
             </button>
           ))}
         </div>

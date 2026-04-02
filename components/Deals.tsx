@@ -2,11 +2,6 @@
 
 import { FEATURED_DEALS, CATEGORY_GRADIENTS } from '@/lib/constants';
 
-function DealBannerGradient({ type }: { type: string }) {
-  const grad = CATEGORY_GRADIENTS[type as keyof typeof CATEGORY_GRADIENTS];
-  return grad ? `linear-gradient(135deg, ${grad.from}, ${grad.to})` : '#999';
-}
-
 export function Deals() {
   const handleCopyDeal = (e: React.MouseEvent<HTMLButtonElement>) => {
     const btn = e.currentTarget;
@@ -40,13 +35,13 @@ export function Deals() {
             >
               {/* Deal Banner */}
               <div
-                className="h-20 flex items-center justify-center text-5xl relative overflow-hidden"
-                style={{ background: DealBannerGradient({ type: deal.type }) }}
+                className="h-[90px] flex items-center justify-center text-[2.6rem] relative overflow-hidden"
+                style={{
+                  background: `linear-gradient(135deg, ${CATEGORY_GRADIENTS[deal.type as keyof typeof CATEGORY_GRADIENTS]?.from ?? '#555'}, ${CATEGORY_GRADIENTS[deal.type as keyof typeof CATEGORY_GRADIENTS]?.to ?? '#888'})`,
+                }}
               >
-                <div
-                  className="absolute inset-0 opacity-15"
-                  style={{ background: 'inherit' }}
-                />
+                <div className="absolute inset-0 opacity-15" style={{ background: 'inherit' }} />
+                {CATEGORY_GRADIENTS[deal.type as keyof typeof CATEGORY_GRADIENTS]?.emoji}
               </div>
 
               {/* Deal Body */}
