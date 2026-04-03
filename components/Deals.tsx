@@ -1,84 +1,44 @@
 'use client';
 
-import { FEATURED_DEALS, CATEGORY_GRADIENTS } from '@/lib/constants';
+const DEALS = [
+  { id: 'deal-1', bannerClass: 'banner-rest',    emoji: '🍕', biz: "Mario's Pizzeria · Italian", title: 'Lunch Special — Any Slice + Drink',   discount: '30% OFF', badge: 'Today Only',    meta: '⏱ Valid 11am–3pm'      },
+  { id: 'deal-2', bannerClass: 'banner-retail',  emoji: '👗', biz: 'Dahlia Boutique · Fashion',  title: 'Clearance Sale — All Summer Items',   discount: '50% OFF', badge: 'Weekend',       meta: '⏱ This weekend only'   },
+  { id: 'deal-3', bannerClass: 'banner-service', emoji: '✂️', biz: 'Cuts & Style · Salon',       title: 'First-Time Visit — Haircut & Style',  discount: '$15 OFF', badge: 'New Customers', meta: '⏱ New customers only'  },
+];
 
 export function Deals() {
-  const handleCopyDeal = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleCopy = (e: React.MouseEvent<HTMLButtonElement>) => {
     const btn = e.currentTarget;
-    const original = btn.textContent;
+    const orig = btn.textContent;
     btn.textContent = '✓ Copied!';
-    setTimeout(() => {
-      btn.textContent = original;
-    }, 1800);
+    setTimeout(() => { btn.textContent = orig; }, 1800);
   };
 
   return (
-    <section id="deals" style={{ background: '#F0F4F8', padding: '96px 5%' }}>
-      <div className="max-w-6xl mx-auto">
-        <div className="reveal">
-          <span className="inline-block font-mono text-xs font-medium text-teal uppercase tracking-wider mb-2">
-            Featured Today
-          </span>
-          <h2 className="font-display text-4xl md:text-5xl text-navy tracking-tight leading-tight mb-2">
-            Hot Deals Near You
-          </h2>
-          <p className="text-lg text-muted leading-relaxed max-w-2xl">
-            Updated in real-time. New deals posted every hour by local businesses.
-          </p>
-        </div>
+    <section id="deals" className="deals-section">
+      <div className="reveal">
+        <span className="section-tag">Featured Today</span>
+        <h2 className="section-h">Hot Deals Near You</h2>
+        <p className="section-sub">Updated in real-time. New deals posted every hour by local businesses.</p>
+      </div>
 
-        <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-6">
-          {FEATURED_DEALS.map((deal, i) => (
-            <div
-              key={deal.id}
-              className={`reveal reveal-delay-${i + 1} bg-white border-2 border-border rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:border-teal`}
-            >
-              {/* Deal Banner */}
-              <div
-                className="h-[90px] flex items-center justify-center text-[2.6rem] relative overflow-hidden"
-                style={{
-                  background: `linear-gradient(135deg, ${CATEGORY_GRADIENTS[deal.type as keyof typeof CATEGORY_GRADIENTS]?.from ?? '#555'}, ${CATEGORY_GRADIENTS[deal.type as keyof typeof CATEGORY_GRADIENTS]?.to ?? '#888'})`,
-                }}
-              >
-                <div className="absolute inset-0 opacity-15" style={{ background: 'inherit' }} />
-                {CATEGORY_GRADIENTS[deal.type as keyof typeof CATEGORY_GRADIENTS]?.emoji}
-              </div>
-
-              {/* Deal Body */}
-              <div className="p-4">
-                <div className="text-xs text-teal font-semibold font-mono uppercase tracking-tight mb-1">
-                  {deal.business} · {deal.category}
-                </div>
-                <h3 className="font-display text-base text-navy mb-2 leading-tight">
-                  {deal.title}
-                </h3>
-                <div className="flex items-center gap-2">
-                  <span className="font-display text-2xl text-navy tracking-tight">
-                    {deal.discount}
-                  </span>
-                  <span
-                    className="inline-block bg-teal/8 text-teal border border-teal/20 rounded-full text-xs font-bold px-2 py-0.5 font-mono tracking-widest uppercase"
-                  >
-                    {deal.badge}
-                  </span>
-                </div>
-              </div>
-
-              {/* Deal Footer */}
-              <div
-                className="px-4 py-3 border-t border-border flex items-center justify-between"
-              >
-                <span className="text-xs text-muted">{deal.time}</span>
-                <button
-                  onClick={handleCopyDeal}
-                  className="bg-navy text-white border-none rounded px-4 py-1.5 text-xs font-bold cursor-pointer transition-all duration-200 hover:bg-teal font-body"
-                >
-                  Get Deal
-                </button>
+      <div className="deals-grid">
+        {DEALS.map((deal, i) => (
+          <div key={deal.id} className={`deal-card reveal reveal-delay-${i + 1}`}>
+            <div className={`deal-banner ${deal.bannerClass}`}>{deal.emoji}</div>
+            <div className="deal-body">
+              <div className="deal-biz">{deal.biz}</div>
+              <div className="deal-title">{deal.title}</div>
+              <div className="deal-discount">
+                {deal.discount} <span className="deal-badge">{deal.badge}</span>
               </div>
             </div>
-          ))}
-        </div>
+            <div className="deal-foot">
+              <span className="deal-meta">{deal.meta}</span>
+              <button className="deal-btn" onClick={handleCopy}>Get Deal</button>
+            </div>
+          </div>
+        ))}
       </div>
     </section>
   );

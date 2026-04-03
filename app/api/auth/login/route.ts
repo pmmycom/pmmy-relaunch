@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { signInVendor, getVendorProfile } from '@/lib/auth';
+import { createServerClient } from '@supabase/ssr';
+import { getVendorProfile } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { email, password } = body;
 
-    // Validation
     if (!email || !password) {
       return NextResponse.json(
         { error: 'Email and password required' },
@@ -14,43 +14,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Sign in with Supabase Auth
-    const authData = await signInVendor(email, password);
+    // Collect cookies Supabase wants to set, apply them to the final response
+    const cookiesToSet: Array<{ name: string; value: string; options: Parameters<typeof NextResponse.prototype.cookies.set>[2] }> = [];
 
-    // Get vendor profile
-    const vendor = await getVendorProfile(authData.user.id);
+    // Use SSR client so session cookies are written to the HTTP response
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(incoming) {
+            incoming.forEach((c) => cookiesToSet.push(c));
+          },
+        },
+      }
+    );
 
-    if (!vendor) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+    if (error || !data.user) {
       return NextResponse.json(
-        { error: 'Vendor profile not found' },
-        { status: 404 }
+        { error: 'Invalid email or password' },
+        { status: 401 }
       );
     }
 
-    // Create response
-    const response = NextResponse.json(
-      {
-        success: true,
-        vendor: {
-          id: vendor.id,
-          userId: vendor.user_id,
-          businessName: vendor.business_name,
-          email: authData.user.email,
-        },
-      },
-      { status: 200 }
-    );
-
-    // Supabase automatically sets session cookies (sb-access-token, sb-refresh-token)
-    // These are handled by the Supabase client automatically
-
-    return response;
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Internal server error';
-    console.error('Login error:', error);
-
-    // Check for email verification error
-    if (errorMessage.includes('Email not verified')) {
+    if (!data.user.email_confirmed_at) {
       return NextResponse.json(
         {
           error: 'Please verify your email before logging in',
@@ -60,9 +52,39 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const vendor = await getVendorProfile(data.user.id);
+
+    if (!vendor) {
+      return NextResponse.json(
+        { error: 'Vendor profile not found' },
+        { status: 404 }
+      );
+    }
+
+    const response = NextResponse.json(
+      {
+        success: true,
+        vendor: {
+          id: vendor.id,
+          userId: vendor.user_id,
+          businessName: vendor.business_name,
+          email: data.user.email,
+        },
+      },
+      { status: 200 }
+    );
+
+    // Write session cookies onto the response
+    cookiesToSet.forEach(({ name, value, options }) => {
+      response.cookies.set(name, value, options);
+    });
+
+    return response;
+  } catch (error) {
+    console.error('Login error:', error);
     return NextResponse.json(
-      { error: 'Invalid email or password' },
-      { status: 401 }
+      { error: 'Internal server error' },
+      { status: 500 }
     );
   }
 }

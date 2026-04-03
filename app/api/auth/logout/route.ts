@@ -1,32 +1,31 @@
-import { NextResponse } from 'next/server';
-import { signOutVendor } from '@/lib/auth';
+import { NextRequest, NextResponse } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   try {
-    // Sign out with Supabase Auth
-    await signOutVendor();
-
     const response = NextResponse.json(
       { success: true, message: 'Logged out successfully' },
       { status: 200 }
     );
 
-    // Clear Supabase session cookies
-    response.cookies.set({
-      name: 'sb-access-token',
-      value: '',
-      httpOnly: true,
-      maxAge: 0,
-      path: '/',
-    });
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              response.cookies.set(name, value, options);
+            });
+          },
+        },
+      }
+    );
 
-    response.cookies.set({
-      name: 'sb-refresh-token',
-      value: '',
-      httpOnly: true,
-      maxAge: 0,
-      path: '/',
-    });
+    await supabase.auth.signOut();
 
     return response;
   } catch (error) {
