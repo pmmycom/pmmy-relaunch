@@ -1,11 +1,22 @@
--- Create ENUM types
-CREATE TYPE category_enum AS ENUM ('restaurant', 'retail', 'service', 'grocery');
-CREATE TYPE subscription_tier_enum AS ENUM ('free', 'basic', 'premium');
-CREATE TYPE discount_type_enum AS ENUM ('percent', 'fixed', 'bogo', 'free_item');
-CREATE TYPE source_enum AS ENUM ('manual', 'etsy', 'shopify', 'ai');
+-- ── ENUM TYPES (safe to re-run) ───────────────────────────
+DO $$ BEGIN
+  CREATE TYPE category_enum AS ENUM ('restaurant', 'retail', 'service', 'grocery');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
--- Create vendors table
-CREATE TABLE vendors (
+DO $$ BEGIN
+  CREATE TYPE subscription_tier_enum AS ENUM ('free', 'basic', 'premium');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE discount_type_enum AS ENUM ('percent', 'fixed', 'bogo', 'free_item');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE source_enum AS ENUM ('manual', 'etsy', 'shopify', 'ai');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- ── TABLES ────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS vendors (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   business_name TEXT NOT NULL,
@@ -22,8 +33,7 @@ CREATE TABLE vendors (
   UNIQUE(user_id)
 );
 
--- Create deals table
-CREATE TABLE deals (
+CREATE TABLE IF NOT EXISTS deals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   vendor_id UUID NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
@@ -43,8 +53,7 @@ CREATE TABLE deals (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
--- Create coupon_redemptions table
-CREATE TABLE coupon_redemptions (
+CREATE TABLE IF NOT EXISTS coupon_redemptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   deal_id UUID NOT NULL REFERENCES deals(id) ON DELETE CASCADE,
   token UUID UNIQUE NOT NULL,
@@ -53,59 +62,72 @@ CREATE TABLE coupon_redemptions (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
--- Create indexes for better query performance
-CREATE INDEX idx_vendors_user_id ON vendors(user_id);
-CREATE INDEX idx_deals_vendor_id ON deals(vendor_id);
-CREATE INDEX idx_deals_is_active ON deals(is_active);
-CREATE INDEX idx_deals_expires_at ON deals(expires_at);
-CREATE INDEX idx_deals_source ON deals(source);
-CREATE INDEX idx_coupon_redemptions_deal_id ON coupon_redemptions(deal_id);
-CREATE INDEX idx_coupon_redemptions_token ON coupon_redemptions(token);
+-- ── INDEXES (safe to re-run) ──────────────────────────────
+CREATE INDEX IF NOT EXISTS idx_vendors_user_id ON vendors(user_id);
+CREATE INDEX IF NOT EXISTS idx_deals_vendor_id ON deals(vendor_id);
+CREATE INDEX IF NOT EXISTS idx_deals_is_active ON deals(is_active);
+CREATE INDEX IF NOT EXISTS idx_deals_expires_at ON deals(expires_at);
+CREATE INDEX IF NOT EXISTS idx_deals_source ON deals(source);
+CREATE INDEX IF NOT EXISTS idx_coupon_redemptions_deal_id ON coupon_redemptions(deal_id);
+CREATE INDEX IF NOT EXISTS idx_coupon_redemptions_token ON coupon_redemptions(token);
 
--- Enable Row Level Security
+-- ── ROW LEVEL SECURITY ────────────────────────────────────
 ALTER TABLE vendors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE deals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE coupon_redemptions ENABLE ROW LEVEL SECURITY;
 
--- RLS Policies for vendors table
-CREATE POLICY "Vendors can view their own profile"
-  ON vendors FOR SELECT
-  USING (auth.uid() = user_id);
+-- Vendors RLS
+DO $$ BEGIN
+  CREATE POLICY "Vendors can view their own profile"
+    ON vendors FOR SELECT USING (auth.uid() = user_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE POLICY "Vendors can update their own profile"
-  ON vendors FOR UPDATE
-  USING (auth.uid() = user_id);
+DO $$ BEGIN
+  CREATE POLICY "Vendors can update their own profile"
+    ON vendors FOR UPDATE USING (auth.uid() = user_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
--- RLS Policies for deals table
-CREATE POLICY "Vendors can view their own deals"
-  ON deals FOR SELECT
-  USING (vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid()));
+-- Deals RLS
+DO $$ BEGIN
+  CREATE POLICY "Vendors can view their own deals"
+    ON deals FOR SELECT
+    USING (vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid()));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE POLICY "Vendors can create deals"
-  ON deals FOR INSERT
-  WITH CHECK (vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid()));
+DO $$ BEGIN
+  CREATE POLICY "Vendors can create deals"
+    ON deals FOR INSERT
+    WITH CHECK (vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid()));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE POLICY "Vendors can update their own deals"
-  ON deals FOR UPDATE
-  USING (vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid()));
+DO $$ BEGIN
+  CREATE POLICY "Vendors can update their own deals"
+    ON deals FOR UPDATE
+    USING (vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid()));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE POLICY "Public can view active deals"
-  ON deals FOR SELECT
-  USING (is_active = true AND expires_at > now());
+DO $$ BEGIN
+  CREATE POLICY "Public can view active deals"
+    ON deals FOR SELECT
+    USING (is_active = true AND expires_at > now());
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
--- RLS Policies for coupon_redemptions table
-CREATE POLICY "Vendors can view redemptions for their deals"
-  ON coupon_redemptions FOR SELECT
-  USING (deal_id IN (SELECT id FROM deals WHERE vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid())));
+-- Coupon redemptions RLS
+DO $$ BEGIN
+  CREATE POLICY "Vendors can view redemptions for their deals"
+    ON coupon_redemptions FOR SELECT
+    USING (deal_id IN (
+      SELECT id FROM deals
+      WHERE vendor_id IN (SELECT id FROM vendors WHERE user_id = auth.uid())
+    ));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
-CREATE POLICY "Anyone can redeem coupons"
-  ON coupon_redemptions FOR INSERT
-  WITH CHECK (true);
+DO $$ BEGIN
+  CREATE POLICY "Anyone can redeem coupons"
+    ON coupon_redemptions FOR INSERT WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
--- Trigger for auto-creating vendor records
--- When a new user signs up via Supabase Auth, this trigger automatically creates a vendor record
--- The signup form passes vendor data in user_meta_data
-
+-- ── TRIGGER: auto-create vendor on signup ─────────────────
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -128,16 +150,12 @@ BEGIN
   );
   RETURN NEW;
 EXCEPTION WHEN OTHERS THEN
-  -- Log the error but don't prevent user creation
   RAISE WARNING 'Error creating vendor record: %', SQLERRM;
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- Drop trigger if exists (for re-running migrations)
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-
--- Create trigger
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();

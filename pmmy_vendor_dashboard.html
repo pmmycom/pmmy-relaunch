@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PMMY Vendor Dashboard — Joe's Pizza</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+/* ─── RESET & VARS ─────────────────────────────────────────── */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --navy:#0A2342; --navy-mid:#0F2E56; --navy-light:#1A3F6F;
+  --teal:#0D9488; --teal-light:#14B8A6; --teal-glow:rgba(13,148,136,0.15);
+  --amber:#F59E0B; --amber-light:#FCD34D;
+  --red:#EF4444; --red-bg:#FEF2F2; --red-text:#991B1B;
+  --green:#10B981; --green-bg:#ECFDF5; --green-text:#065F46;
+  --blue:#3B82F6; --blue-bg:#EFF6FF; --blue-text:#1E3A8A;
+  --purple:#8B5CF6; --purple-bg:#F5F3FF;
+  --white:#FFFFFF; --off:#F8FAFC; --border:#E2E8F0;
+  --text:#1E293B; --muted:#64748B; --subtle:#94A3B8;
+  --sidebar-w:240px;
+  --font:'Sora',sans-serif; --mono:'JetBrains Mono',monospace;
+}
+
+body{font-family:var(--font);background:var(--off);color:var(--text);display:flex;min-height:100vh;overflow:hidden}
+
+/* ─── SIDEBAR ──────────────────────────────────────────────── */
+.sidebar{
+  width:var(--sidebar-w);flex-shrink:0;background:var(--navy);
+  display:flex;flex-direction:column;height:100vh;position:sticky;top:0;
+  border-right:1px solid rgba(255,255,255,0.06);
+}
+.sidebar-logo{
+  padding:20px 20px 16px;
+  border-bottom:1px solid rgba(255,255,255,0.08);
+}
+.logo-mark{font-size:1.4rem;font-weight:800;color:var(--white);letter-spacing:-0.5px}
+.logo-mark span{color:var(--teal-light)}
+.logo-sub{font-size:0.7rem;color:rgba(255,255,255,0.4);font-weight:500;margin-top:2px}
+
+.sidebar-vendor{
+  padding:14px 20px;border-bottom:1px solid rgba(255,255,255,0.08);
+  display:flex;align-items:center;gap:10px;
+}
+.vendor-avatar{
+  width:36px;height:36px;border-radius:10px;background:var(--teal);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1rem;font-weight:700;color:var(--white);flex-shrink:0
+}
+.vendor-name{font-size:0.82rem;font-weight:600;color:var(--white);line-height:1.2}
+.vendor-tier{
+  font-size:0.65rem;font-weight:600;color:var(--amber);
+  background:rgba(245,158,11,0.15);padding:2px 7px;border-radius:20px;
+  border:1px solid rgba(245,158,11,0.3);display:inline-block;margin-top:3px
+}
+
+.sidebar-nav{flex:1;padding:12px 12px;overflow-y:auto}
+.nav-section-label{
+  font-size:0.62rem;font-weight:700;color:rgba(255,255,255,0.3);
+  text-transform:uppercase;letter-spacing:1.5px;padding:10px 8px 6px
+}
+.nav-item{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;
+  cursor:pointer;transition:all 0.15s;margin-bottom:2px;
+  font-size:0.82rem;font-weight:500;color:rgba(255,255,255,0.55);
+  border:1px solid transparent;
+}
+.nav-item:hover{background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.85)}
+.nav-item.active{
+  background:rgba(13,148,136,0.2);color:var(--white);
+  border-color:rgba(13,148,136,0.35);
+}
+.nav-item.active .nav-icon{color:var(--teal-light)}
+.nav-icon{font-size:1rem;width:18px;text-align:center;flex-shrink:0}
+.nav-badge{
+  margin-left:auto;background:var(--red);color:var(--white);
+  font-size:0.6rem;font-weight:700;padding:2px 6px;border-radius:20px
+}
+.nav-badge.green{background:var(--green)}
+
+.sidebar-bottom{
+  padding:14px;border-top:1px solid rgba(255,255,255,0.08)
+}
+.upgrade-card{
+  background:linear-gradient(135deg,rgba(13,148,136,0.3),rgba(245,158,11,0.2));
+  border:1px solid rgba(13,148,136,0.35);border-radius:10px;padding:12px;
+}
+.upgrade-card p{font-size:0.72rem;color:rgba(255,255,255,0.7);margin-bottom:8px;line-height:1.4}
+.upgrade-btn{
+  width:100%;background:var(--teal);color:var(--white);border:none;border-radius:6px;
+  padding:7px;font-size:0.75rem;font-weight:600;cursor:pointer;font-family:var(--font);
+  transition:background 0.15s
+}
+.upgrade-btn:hover{background:var(--teal-light)}
+
+/* ─── MAIN AREA ────────────────────────────────────────────── */
+.main{flex:1;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+.topbar{
+  background:var(--white);border-bottom:1px solid var(--border);
+  padding:0 28px;height:60px;display:flex;align-items:center;
+  justify-content:space-between;flex-shrink:0;
+}
+.topbar-left h1{font-size:1.05rem;font-weight:700;color:var(--text)}
+.topbar-left p{font-size:0.75rem;color:var(--muted)}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.topbar-btn{
+  display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;
+  font-size:0.8rem;font-weight:600;cursor:pointer;font-family:var(--font);
+  border:none;transition:all 0.15s
+}
+.btn-ghost{background:var(--off);color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--border);color:var(--text)}
+.btn-teal{background:var(--teal);color:var(--white)}
+.btn-teal:hover{background:var(--teal-light)}
+.notif-btn{
+  width:36px;height:36px;background:var(--off);border:1px solid var(--border);
+  border-radius:8px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;position:relative;font-size:1rem
+}
+.notif-dot{
+  position:absolute;top:6px;right:6px;width:7px;height:7px;
+  background:var(--red);border-radius:50%;border:1.5px solid var(--white)
+}
+
+.page-content{flex:1;overflow-y:auto;padding:24px 28px}
+
+/* ─── PAGES ────────────────────────────────────────────────── */
+.page{display:none}
+.page.active{display:block;animation:fadeIn 0.2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ─── STAT CARDS ───────────────────────────────────────────── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.stat-card{
+  background:var(--white);border:1px solid var(--border);border-radius:14px;
+  padding:18px 20px;transition:all 0.2s;
+}
+.stat-card:hover{box-shadow:0 4px 20px rgba(0,0,0,0.07);transform:translateY(-1px)}
+.stat-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.stat-icon{
+  width:38px;height:38px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;font-size:1.1rem
+}
+.stat-icon.teal{background:var(--teal-glow)}
+.stat-icon.amber{background:rgba(245,158,11,0.12)}
+.stat-icon.green{background:var(--green-bg)}
+.stat-icon.blue{background:var(--blue-bg)}
+.stat-delta{
+  font-size:0.72rem;font-weight:600;padding:3px 8px;border-radius:20px
+}
+.delta-up{background:var(--green-bg);color:var(--green-text)}
+.delta-down{background:var(--red-bg);color:var(--red-text)}
+.stat-value{font-size:1.8rem;font-weight:800;color:var(--text);letter-spacing:-0.5px}
+.stat-label{font-size:0.75rem;color:var(--muted);margin-top:2px;font-weight:500}
+
+/* ─── GRID LAYOUTS ─────────────────────────────────────────── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.col-7-5{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px}
+
+/* ─── CARDS ────────────────────────────────────────────────── */
+.card{
+  background:var(--white);border:1px solid var(--border);border-radius:14px;padding:20px;
+}
+.card-title{
+  font-size:0.85rem;font-weight:700;color:var(--text);margin-bottom:4px;
+  display:flex;align-items:center;gap:8px
+}
+.card-sub{font-size:0.75rem;color:var(--muted);margin-bottom:16px}
+.card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+
+/* ─── MINI CHART (pure CSS bars) ───────────────────────────── */
+.bar-chart{display:flex;align-items:flex-end;gap:6px;height:70px;margin-bottom:4px}
+.bar{
+  flex:1;background:var(--teal-glow);border-radius:4px 4px 0 0;
+  position:relative;transition:background 0.2s;cursor:pointer;
+}
+.bar:hover{background:rgba(13,148,136,0.35)}
+.bar.active-bar{background:var(--teal)}
+.bar-labels{display:flex;gap:6px}
+.bar-label{flex:1;text-align:center;font-size:0.6rem;color:var(--subtle)}
+
+.line-chart-wrap{position:relative;height:80px;margin-bottom:4px}
+.line-chart-svg{width:100%;height:100%}
+
+/* ─── DEAL CARDS ───────────────────────────────────────────── */
+.deal-list{display:flex;flex-direction:column;gap:10px}
+.deal-row{
+  display:flex;align-items:center;gap:14px;padding:12px 14px;
+  background:var(--off);border:1px solid var(--border);border-radius:10px;
+  transition:all 0.15s;cursor:pointer
+}
+.deal-row:hover{border-color:var(--teal);background:var(--teal-glow)}
+.deal-color-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.deal-info{flex:1;min-width:0}
+.deal-name{font-size:0.83rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deal-meta{font-size:0.71rem;color:var(--muted);margin-top:2px}
+.deal-stat{text-align:right;flex-shrink:0}
+.deal-stat-num{font-size:0.88rem;font-weight:700;color:var(--text)}
+.deal-stat-label{font-size:0.67rem;color:var(--subtle)}
+.deal-status{padding:3px 10px;border-radius:20px;font-size:0.68rem;font-weight:700;flex-shrink:0}
+.status-active{background:var(--green-bg);color:var(--green-text)}
+.status-scheduled{background:var(--blue-bg);color:var(--blue-text)}
+.status-paused{background:var(--off);color:var(--muted);border:1px solid var(--border)}
+.status-expired{background:var(--red-bg);color:var(--red-text)}
+
+/* ─── ACTIVITY FEED ────────────────────────────────────────── */
+.activity-feed{display:flex;flex-direction:column;gap:0}
+.activity-item{
+  display:flex;gap:12px;padding:10px 0;
+  border-bottom:1px solid var(--border)
+}
+.activity-item:last-child{border-bottom:none}
+.activity-dot{
+  width:30px;height:30px;border-radius:50%;flex-shrink:0;margin-top:1px;
+  display:flex;align-items:center;justify-content:center;font-size:0.85rem
+}
+.a-green{background:var(--green-bg)}
+.a-blue{background:var(--blue-bg)}
+.a-amber{background:rgba(245,158,11,0.12)}
+.a-red{background:var(--red-bg)}
+.activity-text{flex:1}
+.activity-main{font-size:0.8rem;font-weight:500;color:var(--text);line-height:1.4}
+.activity-main strong{font-weight:700}
+.activity-time{font-size:0.68rem;color:var(--subtle);margin-top:2px}
+
+/* ─── TABLE ────────────────────────────────────────────────── */
+.data-table{width:100%;border-collapse:collapse}
+.data-table th{
+  padding:10px 14px;text-align:left;font-size:0.72rem;font-weight:700;
+  color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;
+  border-bottom:2px solid var(--border);background:var(--off)
+}
+.data-table td{
+  padding:12px 14px;font-size:0.8rem;color:var(--text);
+  border-bottom:1px solid var(--border)
+}
+.data-table tr:hover td{background:var(--off)}
+.data-table tr:last-child td{border-bottom:none}
+.td-bold{font-weight:600}
+.action-btn{
+  padding:4px 12px;border-radius:6px;font-size:0.72rem;font-weight:600;
+  cursor:pointer;font-family:var(--font);border:none;transition:all 0.15s;margin-right:4px
+}
+.act-edit{background:var(--blue-bg);color:var(--blue-text)}
+.act-pause{background:rgba(245,158,11,0.12);color:#92400E}
+.act-delete{background:var(--red-bg);color:var(--red-text)}
+.act-view{background:var(--teal-glow);color:var(--teal)}
+
+/* ─── COUPON GENERATOR ─────────────────────────────────────── */
+.generator-wrap{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.form-group{margin-bottom:16px}
+.form-label{font-size:0.78rem;font-weight:600;color:var(--text);margin-bottom:6px;display:block}
+.form-label span{color:var(--muted);font-weight:400;font-size:0.72rem}
+.form-input,.form-select,.form-textarea{
+  width:100%;border:1.5px solid var(--border);border-radius:8px;
+  padding:9px 12px;font-size:0.83rem;color:var(--text);
+  font-family:var(--font);background:var(--white);transition:border 0.15s;outline:none
+}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--teal)}
+.form-textarea{resize:vertical;min-height:80px;line-height:1.5}
+.style-pills{display:flex;gap:8px}
+.style-pill{
+  padding:6px 14px;border-radius:20px;font-size:0.75rem;font-weight:600;
+  cursor:pointer;border:1.5px solid var(--border);transition:all 0.15s;
+  background:var(--white);color:var(--muted)
+}
+.style-pill.selected{border-color:var(--teal);background:var(--teal-glow);color:var(--teal)}
+.time-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+.coupon-preview-card{
+  background:var(--navy);border-radius:14px;padding:20px;
+  border:1px solid rgba(255,255,255,0.08);position:sticky;top:0
+}
+.preview-label{
+  font-size:0.7rem;font-weight:700;color:var(--teal-light);
+  text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px;
+  display:flex;align-items:center;gap:6px
+}
+.preview-label::after{content:'';flex:1;height:1px;background:rgba(255,255,255,0.1)}
+.coupon-card-preview{
+  background:linear-gradient(135deg,#0F2E56,#1A3F6F);
+  border-radius:12px;padding:20px;position:relative;overflow:hidden;
+  border:2px dashed rgba(13,148,136,0.4);margin-bottom:14px
+}
+.coupon-card-preview::before{
+  content:'';position:absolute;top:-40px;right:-40px;width:160px;height:160px;
+  background:radial-gradient(circle,rgba(13,148,136,0.2),transparent 70%);
+  border-radius:50%
+}
+.cp-category{font-size:0.65rem;font-weight:700;color:var(--teal-light);text-transform:uppercase;letter-spacing:1px}
+.cp-biz{font-size:1.2rem;font-weight:800;color:var(--white);margin:4px 0}
+.cp-deal{font-size:2rem;font-weight:800;color:var(--amber);letter-spacing:-1px;line-height:1}
+.cp-desc{font-size:0.8rem;color:rgba(255,255,255,0.6);margin:6px 0}
+.cp-code{
+  display:inline-block;padding:5px 12px;background:rgba(245,158,11,0.15);
+  border:1px dashed var(--amber);border-radius:6px;
+  font-family:var(--mono);font-size:0.78rem;color:var(--amber);font-weight:600;
+  letter-spacing:2px;margin-top:8px
+}
+.cp-footer{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.cp-expires{font-size:0.68rem;color:rgba(255,255,255,0.4)}
+.cp-qr{
+  width:44px;height:44px;background:white;border-radius:6px;
+  display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:5px
+}
+.qr-dot{background:#000;border-radius:1px}
+.qr-dot.w{background:transparent}
+
+.ai-loading{
+  display:none;text-align:center;padding:30px;
+  font-size:0.85rem;color:rgba(255,255,255,0.6)
+}
+.spinner{
+  width:32px;height:32px;border:3px solid rgba(13,148,136,0.2);
+  border-top-color:var(--teal);border-radius:50%;
+  animation:spin 0.8s linear infinite;margin:0 auto 12px
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.generate-actions{display:flex;gap:8px}
+.gen-btn{
+  flex:1;padding:10px;border-radius:8px;font-size:0.83rem;font-weight:700;
+  cursor:pointer;font-family:var(--font);border:none;transition:all 0.15s
+}
+.gen-primary{background:var(--teal);color:var(--white)}
+.gen-primary:hover{background:var(--teal-light)}
+.gen-secondary{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15)}
+.gen-secondary:hover{background:rgba(255,255,255,0.12)}
+
+/* ─── ANALYTICS ────────────────────────────────────────────── */
+.metric-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.metric-mini{
+  background:var(--off);border:1px solid var(--border);border-radius:10px;padding:14px 16px
+}
+.metric-mini-val{font-size:1.3rem;font-weight:800;color:var(--text)}
+.metric-mini-label{font-size:0.72rem;color:var(--muted);margin-top:2px}
+
+.big-chart{height:160px;background:var(--off);border-radius:10px;
+  display:flex;align-items:flex-end;padding:16px 12px 0;gap:4px;margin-bottom:8px}
+.big-bar{
+  flex:1;border-radius:4px 4px 0 0;transition:opacity 0.2s;cursor:pointer;
+  position:relative;
+}
+.big-bar:hover{opacity:0.8}
+.big-bar-labels{display:flex;gap:4px;padding:0 12px}
+.big-bar-label{flex:1;text-align:center;font-size:0.62rem;color:var(--subtle);padding-top:4px}
+
+/* ─── INTEGRATION CARDS ────────────────────────────────────── */
+.integration-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.int-card{
+  background:var(--white);border:1px solid var(--border);border-radius:14px;padding:20px
+}
+.int-header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.int-logo{
+  width:44px;height:44px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0
+}
+.int-logo.etsy{background:#FEF3EC}
+.int-logo.shopify{background:#ECFDF5}
+.int-logo.stripe{background:var(--blue-bg)}
+.int-logo.firebase{background:#FEF9C3}
+.int-title{font-size:0.9rem;font-weight:700;color:var(--text)}
+.int-status{font-size:0.72rem;font-weight:600;margin-top:2px}
+.connected{color:var(--green)}
+.disconnected{color:var(--muted)}
+.int-details{font-size:0.78rem;color:var(--muted);line-height:1.6;margin-bottom:14px}
+.int-btn{
+  width:100%;padding:8px;border-radius:8px;font-size:0.78rem;font-weight:600;
+  cursor:pointer;font-family:var(--font);border:none;transition:all 0.15s
+}
+.int-btn.connect{background:var(--teal);color:var(--white)}
+.int-btn.connect:hover{background:var(--teal-light)}
+.int-btn.manage{background:var(--off);color:var(--muted);border:1px solid var(--border)}
+.int-btn.manage:hover{background:var(--border);color:var(--text)}
+
+.sync-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:8px 0;border-bottom:1px solid var(--border);font-size:0.78rem
+}
+.sync-row:last-child{border-bottom:none}
+.sync-label{color:var(--muted)}
+.sync-val{font-weight:600;color:var(--text)}
+
+/* ─── BILLING ──────────────────────────────────────────────── */
+.billing-tier-cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:20px}
+.tier-card{
+  border:2px solid var(--border);border-radius:14px;padding:18px;
+  transition:all 0.2s;cursor:pointer
+}
+.tier-card:hover{border-color:var(--teal)}
+.tier-card.current-plan{border-color:var(--teal);background:var(--teal-glow)}
+.tier-tag{font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.tier-price{font-size:1.7rem;font-weight:800;color:var(--text);letter-spacing:-0.5px}
+.tier-price span{font-size:0.85rem;font-weight:500;color:var(--muted)}
+.tier-features{margin-top:12px;font-size:0.75rem;color:var(--muted);line-height:2}
+.feat-yes{color:var(--green-text)}
+.feat-no{color:var(--subtle)}
+.current-badge{
+  display:inline-block;background:var(--teal);color:var(--white);
+  font-size:0.65rem;font-weight:700;padding:3px 10px;border-radius:20px;margin-top:8px
+}
+
+/* ─── PROFILE ──────────────────────────────────────────────── */
+.profile-grid{display:grid;grid-template-columns:280px 1fr;gap:20px}
+.avatar-card{text-align:center}
+.avatar-big{
+  width:80px;height:80px;border-radius:20px;background:var(--teal);
+  display:flex;align-items:center;justify-content:center;
+  font-size:2rem;font-weight:800;color:var(--white);margin:0 auto 12px
+}
+.avatar-name{font-size:1.1rem;font-weight:700;color:var(--text)}
+.avatar-category{
+  display:inline-block;padding:4px 12px;border-radius:20px;
+  background:var(--teal-glow);color:var(--teal);font-size:0.73rem;font-weight:600;margin-top:4px
+}
+.photo-upload-btn{
+  width:100%;margin-top:14px;padding:8px;border-radius:8px;
+  border:1.5px dashed var(--border);background:transparent;cursor:pointer;
+  font-size:0.75rem;color:var(--muted);font-family:var(--font);transition:all 0.15s
+}
+.photo-upload-btn:hover{border-color:var(--teal);color:var(--teal)}
+
+/* ─── SECTION HEADER ────────────────────────────────────────── */
+.section-header{
+  display:flex;justify-content:space-between;align-items:center;margin-bottom:16px
+}
+.section-title-sm{font-size:0.85rem;font-weight:700;color:var(--text)}
+.section-meta{font-size:0.73rem;color:var(--muted)}
+
+/* ─── SCROLLBAR ────────────────────────────────────────────── */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+
+/* ─── MOBILE NOTE ───────────────────────────────────────────── */
+.wireframe-chip{
+  position:fixed;bottom:16px;right:16px;z-index:99;
+  background:var(--amber);color:var(--navy);padding:6px 14px;border-radius:20px;
+  font-size:0.72rem;font-weight:700;box-shadow:0 4px 16px rgba(245,158,11,0.4)
+}
+
+/* ─── DONUT CHART ───────────────────────────────────────────── */
+.donut-wrap{display:flex;align-items:center;gap:16px}
+.donut-svg{flex-shrink:0}
+.donut-legend{flex:1}
+.legend-item{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:0.76rem}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.legend-label{color:var(--muted)}
+.legend-val{margin-left:auto;font-weight:700;color:var(--text)}
+
+/* pill badges */
+.pill{padding:3px 10px;border-radius:20px;font-size:0.7rem;font-weight:600}
+.pill-teal{background:var(--teal-glow);color:var(--teal)}
+.pill-amber{background:rgba(245,158,11,0.12);color:#92400E}
+.pill-navy{background:rgba(10,35,66,0.08);color:var(--navy)}
+</style>
+</head>
+<body>
+
+<!-- ─── SIDEBAR ─────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">PMMY<span>.com</span></div>
+    <div class="logo-sub" style="line-height:1.5;font-size:0.65rem">Post Marketing Materials Your Way</div>
+    <div class="logo-sub" style="margin-top:2px;opacity:0.5;font-size:0.6rem">Vendor Dashboard</div>
+  </div>
+
+  <div class="sidebar-vendor">
+    <div class="vendor-avatar">🍕</div>
+    <div>
+      <div class="vendor-name">Joe's Pizza</div>
+      <div class="vendor-tier">⭐ PREMIUM</div>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Main</div>
+    <div class="nav-item active" onclick="navigate('overview',this)">
+      <span class="nav-icon">📊</span> Overview
+    </div>
+    <div class="nav-item" onclick="navigate('deals',this)">
+      <span class="nav-icon">🏷️</span> My Deals
+      <span class="nav-badge green">3</span>
+    </div>
+    <div class="nav-item" onclick="navigate('new-deal',this)">
+      <span class="nav-icon">✨</span> Create Deal
+    </div>
+    <div class="nav-item" onclick="navigate('analytics',this)">
+      <span class="nav-icon">📈</span> Analytics
+    </div>
+
+    <div class="nav-section-label">Integrations</div>
+    <div class="nav-item" onclick="navigate('integrations',this)">
+      <span class="nav-icon">🔗</span> Integrations
+      <span class="nav-badge">1</span>
+    </div>
+
+    <div class="nav-section-label">Account</div>
+    <div class="nav-item" onclick="navigate('billing',this)">
+      <span class="nav-icon">💳</span> Billing
+    </div>
+    <div class="nav-item" onclick="navigate('profile',this)">
+      <span class="nav-icon">🏪</span> Business Profile
+    </div>
+  </nav>
+
+  <div class="sidebar-bottom">
+    <div class="upgrade-card">
+      <p>You're on <strong style="color:var(--amber)">Premium</strong>. Unlimited deals + time-of-day automation active.</p>
+      <button class="upgrade-btn">Manage Subscription</button>
+    </div>
+  </div>
+</aside>
+
+<!-- ─── MAIN ─────────────────────────────────────────────────── -->
+<div class="main">
+
+  <!-- Topbar -->
+  <div class="topbar" id="topbar">
+    <div class="topbar-left">
+      <h1 id="page-title">Overview</h1>
+      <p id="page-sub">Welcome back, Joe! Here's what's happening today.</p>
+    </div>
+    <div class="topbar-right">
+      <div class="notif-btn">🔔<div class="notif-dot"></div></div>
+      <button class="topbar-btn btn-teal" onclick="navigate('new-deal', document.querySelector('.nav-item:nth-child(3)'))">+ New Deal</button>
+    </div>
+  </div>
+
+  <div class="page-content">
+
+    <!-- ══════════════════════════════════════════════════════
+         PAGE: OVERVIEW
+    ═══════════════════════════════════════════════════════ -->
+    <div class="page active" id="page-overview">
+
+      <!-- Stat Cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-top">
+            <div class="stat-icon teal">🏷️</div>
+            <span class="stat-delta delta-up">↑ 2</span>
+          </div>
+          <div class="stat-value">3</div>
+          <div class="stat-label">Active Deals</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-top">
+            <div class="stat-icon amber">👁️</div>
+            <span class="stat-delta delta-up">↑ 18%</span>
+          </div>
+          <div class="stat-value">2,841</div>
+          <div class="stat-label">Deal Views (30 days)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-top">
+            <div class="stat-icon green">🎫</div>
+            <span class="stat-delta delta-up">↑ 31%</span>
+          </div>
+          <div class="stat-value">184</div>
+          <div class="stat-label">Coupons Redeemed</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-top">
+            <div class="stat-icon blue">💰</div>
+            <span class="stat-delta delta-up">↑ 12%</span>
+          </div>
+          <div class="stat-value">6.5%</div>
+          <div class="stat-label">Redemption Rate</div>
+        </div>
+      </div>
+
+      <div class="col-7-5">
+        <!-- Deal Views Chart -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">📊 Deal Views — Last 7 Days</div>
+              <div class="card-sub">Daily impressions across all active deals</div>
+            </div>
+            <span class="pill pill-teal">This Week</span>
+          </div>
+          <div class="bar-chart">
+            <div class="bar" style="height:40%"></div>
+            <div class="bar" style="height:55%"></div>
+            <div class="bar" style="height:35%"></div>
+            <div class="bar" style="height:70%"></div>
+            <div class="bar" style="height:60%"></div>
+            <div class="bar active-bar" style="height:90%"></div>
+            <div class="bar active-bar" style="height:75%"></div>
+          </div>
+          <div class="bar-labels">
+            <div class="bar-label">Mon</div><div class="bar-label">Tue</div>
+            <div class="bar-label">Wed</div><div class="bar-label">Thu</div>
+            <div class="bar-label">Fri</div><div class="bar-label">Sat</div>
+            <div class="bar-label">Sun</div>
+          </div>
+        </div>
+
+        <!-- Redemption Breakdown -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🎯 Redemptions by Deal</div>
+              <div class="card-sub">Last 30 days</div>
+            </div>
+          </div>
+          <div class="donut-wrap">
+            <svg class="donut-svg" width="90" height="90" viewBox="0 0 90 90">
+              <circle cx="45" cy="45" r="32" fill="none" stroke="#E2E8F0" stroke-width="14"/>
+              <circle cx="45" cy="45" r="32" fill="none" stroke="#0D9488" stroke-width="14"
+                stroke-dasharray="80 121" stroke-dashoffset="25" transform="rotate(-90 45 45)"/>
+              <circle cx="45" cy="45" r="32" fill="none" stroke="#F59E0B" stroke-width="14"
+                stroke-dasharray="60 141" stroke-dashoffset="-55" transform="rotate(-90 45 45)"/>
+              <circle cx="45" cy="45" r="32" fill="none" stroke="#3B82F6" stroke-width="14"
+                stroke-dasharray="40 161" stroke-dashoffset="-115" transform="rotate(-90 45 45)"/>
+            </svg>
+            <div class="donut-legend">
+              <div class="legend-item"><div class="legend-dot" style="background:#0D9488"></div><span class="legend-label">Lunch Special</span><span class="legend-val">98</span></div>
+              <div class="legend-item"><div class="legend-dot" style="background:#F59E0B"></div><span class="legend-label">Happy Hour 2-for-1</span><span class="legend-val">54</span></div>
+              <div class="legend-item"><div class="legend-dot" style="background:#3B82F6"></div><span class="legend-label">Family Bundle</span><span class="legend-val">32</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <!-- Active Deals -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🏷️ Active Deals</div>
+              <div class="card-sub">Currently live on PMMY</div>
+            </div>
+            <button class="topbar-btn btn-ghost" style="font-size:0.74rem;padding:5px 10px" onclick="navigate('deals',document.querySelectorAll('.nav-item')[1])">View All</button>
+          </div>
+          <div class="deal-list">
+            <div class="deal-row">
+              <div class="deal-color-dot" style="background:#0D9488"></div>
+              <div class="deal-info">
+                <div class="deal-name">$5 Lunch Special (Any Slice + Drink)</div>
+                <div class="deal-meta">⏱ 11am–3pm  ·  Expires Jul 31</div>
+              </div>
+              <div class="deal-stat"><div class="deal-stat-num">98</div><div class="deal-stat-label">redeemed</div></div>
+              <span class="deal-status status-active">Live</span>
+            </div>
+            <div class="deal-row">
+              <div class="deal-color-dot" style="background:#F59E0B"></div>
+              <div class="deal-info">
+                <div class="deal-name">Happy Hour: 2-for-1 Appetizers</div>
+                <div class="deal-meta">⏱ 3pm–5pm  ·  Daily</div>
+              </div>
+              <div class="deal-stat"><div class="deal-stat-num">54</div><div class="deal-stat-label">redeemed</div></div>
+              <span class="deal-status status-active">Live</span>
+            </div>
+            <div class="deal-row">
+              <div class="deal-color-dot" style="background:#3B82F6"></div>
+              <div class="deal-info">
+                <div class="deal-name">Family Bundle: Large Pizza + 4 Drinks</div>
+                <div class="deal-meta">⏱ 5pm–9pm  ·  Weekend only</div>
+              </div>
+              <div class="deal-stat"><div class="deal-stat-num">32</div><div class="deal-stat-label">redeemed</div></div>
+              <span class="deal-status status-scheduled">Weekend</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Activity Feed -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">⚡ Recent Activity</div>
+              <div class="card-sub">Live updates</div>
+            </div>
+          </div>
+          <div class="activity-feed">
+            <div class="activity-item">
+              <div class="activity-dot a-green">🎫</div>
+              <div class="activity-text">
+                <div class="activity-main"><strong>Coupon redeemed</strong> — Lunch Special</div>
+                <div class="activity-time">2 minutes ago  ·  Code: PMMY-JP2X4F</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot a-blue">👁️</div>
+              <div class="activity-text">
+                <div class="activity-main"><strong>47 new views</strong> — Happy Hour deal</div>
+                <div class="activity-time">18 minutes ago</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot a-amber">⏰</div>
+              <div class="activity-text">
+                <div class="activity-main"><strong>Deal activated</strong> — Happy Hour 3pm window opened</div>
+                <div class="activity-time">Today at 3:00 PM</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot a-green">🎫</div>
+              <div class="activity-text">
+                <div class="activity-main"><strong>Coupon redeemed</strong> — Lunch Special</div>
+                <div class="activity-time">Today at 1:42 PM</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot a-red">⏰</div>
+              <div class="activity-text">
+                <div class="activity-main"><strong>Deal deactivated</strong> — Lunch Special 3pm window closed</div>
+                <div class="activity-time">Today at 3:00 PM</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /overview -->
+
+
+    <!-- ══════════════════════════════════════════════════════
+         PAGE: MY DEALS
+    ═══════════════════════════════════════════════════════ -->
+    <div class="page" id="page-deals">
+      <div class="section-header">
+        <div>
+          <div class="section-title-sm" style="font-size:0.9rem">All Deals</div>
+          <div class="section-meta">5 total · 3 active · 1 paused · 1 expired</div>
+        </div>
+        <button class="topbar-btn btn-teal" onclick="navigate('new-deal',document.querySelectorAll('.nav-item')[2])">+ Create New Deal</button>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Deal Name</th>
+              <th>Category</th>
+              <th>Discount</th>
+              <th>Schedule</th>
+              <th>Views</th>
+              <th>Redeemed</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="td-bold">$5 Lunch Special (Slice + Drink)</td>
+              <td><span class="pill pill-teal">Restaurant</span></td>
+              <td>$5 Fixed</td>
+              <td>11am – 3pm Daily</td>
+              <td>1,204</td>
+              <td>98</td>
+              <td><span class="deal-status status-active">Live</span></td>
+              <td><button class="action-btn act-edit">Edit</button><button class="action-btn act-pause">Pause</button></td>
+            </tr>
+            <tr>
+              <td class="td-bold">Happy Hour: 2-for-1 Appetizers</td>
+              <td><span class="pill pill-teal">Restaurant</span></td>
+              <td>BOGO</td>
+              <td>3pm – 5pm Daily</td>
+              <td>867</td>
+              <td>54</td>
+              <td><span class="deal-status status-active">Live</span></td>
+              <td><button class="action-btn act-edit">Edit</button><button class="action-btn act-pause">Pause</button></td>
+            </tr>
+            <tr>
+              <td class="td-bold">Family Bundle: Large Pizza + 4 Drinks</td>
+              <td><span class="pill pill-teal">Restaurant</span></td>
+              <td>20% Off</td>
+              <td>5pm–9pm  Weekends</td>
+              <td>770</td>
+              <td>32</td>
+              <td><span class="deal-status status-scheduled">Weekend</span></td>
+              <td><button class="action-btn act-edit">Edit</button><button class="action-btn act-pause">Pause</button></td>
+            </tr>
+            <tr>
+              <td class="td-bold">Early Bird Breakfast Combo</td>
+              <td><span class="pill pill-teal">Restaurant</span></td>
+              <td>15% Off</td>
+              <td>6am – 11am Daily</td>
+              <td>342</td>
+              <td>12</td>
+              <td><span class="deal-status status-paused">Paused</span></td>
+              <td><button class="action-btn act-edit">Edit</button><button class="action-btn act-view">Resume</button></td>
+            </tr>
+            <tr>
+              <td class="td-bold">Valentine's Day Dinner Special</td>
+              <td><span class="pill pill-teal">Restaurant</span></td>
+              <td>$10 Off</td>
+              <td>Feb 14 Only</td>
+              <td>2,100</td>
+              <td>210</td>
+              <td><span class="deal-status status-expired">Expired</span></td>
+              <td><button class="action-btn act-view">Duplicate</button><button class="action-btn act-delete">Delete</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div><!-- /deals -->
+
+
+    <!-- ══════════════════════════════════════════════════════
+         PAGE: CREATE DEAL (AI GENERATOR)
+    ═══════════════════════════════════════════════════════ -->
+    <div class="page" id="page-new-deal">
+      <div class="generator-wrap">
+
+        <!-- Left: Form -->
+        <div>
+          <div class="card" style="margin-bottom:16px">
+            <div class="card-title" style="margin-bottom:4px">✨ AI Coupon Generator</div>
+            <div class="card-sub">Fill in your deal details — AI generates the coupon automatically</div>
+
+            <div class="form-group">
+              <label class="form-label">Deal Headline <span>(what's the offer?)</span></label>
+              <input class="form-input" type="text" value="$5 Lunch Special — Any Slice + Drink" oninput="updatePreview()"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Category</label>
+              <select class="form-select" onchange="updatePreview()">
+                <option selected>🍽️  Restaurant</option>
+                <option>🛍️  Retail / Clothing</option>
+                <option>🔧  Service</option>
+                <option>🥦  Grocery / Produce</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Discount Amount <span>(e.g. 20%, $5, BOGO)</span></label>
+              <input class="form-input" type="text" value="$5 OFF" oninput="updatePreview()"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Additional Details <span>(optional)</span></label>
+              <textarea class="form-textarea" placeholder="E.g. Valid Mon–Fri only. Dine-in only. Excludes drinks over $8.">Valid Mon–Fri. Dine-in and takeout.</textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Coupon Style</label>
+              <div class="style-pills">
+                <div class="style-pill selected" onclick="selectStyle(this)">Bold</div>
+                <div class="style-pill" onclick="selectStyle(this)">Minimal</div>
+                <div class="style-pill" onclick="selectStyle(this)">Playful</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom:4px">⏰ Time-of-Day Schedule</div>
+            <div class="card-sub">Set when this deal auto-activates (Premium feature)</div>
+            <div class="time-grid">
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label">Start Time</label>
+                <select class="form-select">
+                  <option>Always On</option>
+                  <option>6:00 AM</option>
+                  <option>8:00 AM</option>
+                  <option selected>11:00 AM</option>
+                  <option>12:00 PM</option>
+                  <option>3:00 PM</option>
+                  <option>5:00 PM</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label">End Time</label>
+                <select class="form-select">
+                  <option>Always On</option>
+                  <option>11:00 AM</option>
+                  <option selected>3:00 PM</option>
+                  <option>5:00 PM</option>
+                  <option>8:00 PM</option>
+                  <option>10:00 PM</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+              <span class="pill pill-teal" style="cursor:pointer">🌅 Breakfast</span>
+              <span class="pill pill-navy" style="cursor:pointer">☀️ Lunch</span>
+              <span class="pill pill-navy" style="cursor:pointer">💤 Slow Hours</span>
+              <span class="pill pill-navy" style="cursor:pointer">🌙 Dinner</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Preview -->
+        <div>
+          <div class="coupon-preview-card">
+            <div class="preview-label">⚡ Live Preview</div>
+
+            <div id="ai-loading" class="ai-loading" style="display:none">
+              <div class="spinner"></div>
+              Generating your coupon…
+            </div>
+
+            <div id="coupon-preview-wrap">
+              <div class="coupon-card-preview">
+                <div class="cp-category">🍽️  Restaurant  ·  Joe's Pizza</div>
+                <div class="cp-biz" id="prev-biz">Joe's Pizza</div>
+                <div class="cp-deal" id="prev-deal">$5 OFF</div>
+                <div class="cp-desc" id="prev-desc">$5 Lunch Special — Any Slice + Drink · Valid Mon–Fri</div>
+                <div class="cp-code" id="prev-code">PMMY-JP8K2R</div>
+                <div class="cp-footer">
+                  <div class="cp-expires">Expires: Jul 31, 2026  ·  11am–3pm</div>
+                  <div class="cp-qr">
+                    <div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot w"></div><div class="qr-dot"></div><div class="qr-dot"></div>
+                    <div class="qr-dot"></div><div class="qr-dot w"></div><div class="qr-dot"></div><div class="qr-dot w"></div><div class="qr-dot"></div>
+                    <div class="qr-dot w"></div><div class="qr-dot"></div><div class="qr-dot w"></div><div class="qr-dot"></div><div class="qr-dot w"></div>
+                    <div class="qr-dot"></div><div class="qr-dot w"></div><div class="qr-dot"></div><div class="qr-dot w"></div><div class="qr-dot"></div>
+                    <div class="qr-dot"></div><div class="qr-dot"></div><div class="qr-dot w"></div><div class="qr-dot"></div><div class="qr-dot"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="margin-bottom:14px">
+                <div style="font-size:0.72rem;color:rgba(255,255,255,0.4);margin-bottom:8px">Generated code:</div>
+                <div style="font-family:var(--mono);font-size:0.85rem;color:var(--teal-light);background:rgba(13,148,136,0.1);padding:8px 12px;border-radius:8px;letter-spacing:2px">PMMY-JP8K2R</div>
+              </div>
+
+              <div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:10px">
+                ✓ Unique QR code  ·  ✓ One-time use  ·  ✓ Time-locked
+              </div>
+
+              <div class="generate-actions">
+                <button class="gen-btn gen-primary" onclick="simulateGenerate()">⚡ Regenerate</button>
+                <button class="gen-btn gen-secondary">💾 Save Draft</button>
+              </div>
+              <button class="gen-btn gen-primary" style="width:100%;margin-top:8px;padding:12px;font-size:0.88rem">
+                🚀 Publish Deal
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /new-deal -->
+
+
+    <!-- ══════════════════════════════════════════════════════
+         PAGE: ANALYTICS
+    ═══════════════════════════════════════════════════════ -->
+    <div class="page" id="page-analytics">
+
+      <!-- Time range selector -->
+      <div style="display:flex;gap:8px;margin-bottom:20px">
+        <button class="topbar-btn btn-teal" style="font-size:0.75rem;padding:6px 14px">Last 30 Days</button>
+        <button class="topbar-btn btn-ghost" style="font-size:0.75rem;padding:6px 14px">7 Days</button>
+        <button class="topbar-btn btn-ghost" style="font-size:0.75rem;padding:6px 14px">90 Days</button>
+        <button class="topbar-btn btn-ghost" style="font-size:0.75rem;padding:6px 14px">All Time</button>
+      </div>
+
+      <div class="metric-row">
+        <div class="metric-mini">
+          <div class="metric-mini-val">2,841</div>
+          <div class="metric-mini-label">Total Views</div>
+          <div class="stat-delta delta-up" style="display:inline-block;margin-top:6px">↑ 18% vs last period</div>
+        </div>
+        <div class="metric-mini">
+          <div class="metric-mini-val">184</div>
+          <div class="metric-mini-label">Total Redemptions</div>
+          <div class="stat-delta delta-up" style="display:inline-block;margin-top:6px">↑ 31% vs last period</div>
+        </div>
+        <div class="metric-mini">
+          <div class="metric-mini-val">6.5%</div>
+          <div class="metric-mini-label">Redemption Rate</div>
+          <div class="stat-delta delta-up" style="display:inline-block;margin-top:6px">↑ 0.8pp vs last period</div>
+        </div>
+      </div>
+
+      <!-- Big chart -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📈 Views & Redemptions Over Time</div>
+            <div class="card-sub">Daily breakdown for the last 30 days</div>
+          </div>
+          <div style="display:flex;gap:12px;font-size:0.73rem;align-items:center">
+            <span style="display:flex;align-items:center;gap:5px;color:var(--muted)">
+              <span style="display:inline-block;width:10px;height:10px;background:var(--teal);border-radius:2px"></span>Views
+            </span>
+            <span style="display:flex;align-items:center;gap:5px;color:var(--muted)">
+              <span style="display:inline-block;width:10px;height:10px;background:var(--amber);border-radius:2px"></span>Redemptions
+            </span>
+          </div>
+        </div>
+        <div class="big-chart">
+          <!-- Views bars -->
+          <div class="big-bar" style="height:45%;background:var(--teal);opacity:0.7"></div>
+          <div class="big-bar" style="height:52%;background:var(--teal);opacity:0.7"></div>
+          <div class="big-bar" style="height:38%;background:var(--teal);opacity:0.7"></div>
+          <div class="big-bar" style="height:65%;background:var(--teal);opacity:0.7"></div>
+          <div class="big-bar" style="height:55%;background:var(--teal);opacity:0.7"></div>
+          <div class="big-bar" style="height:80%;background:var(--teal)"></div>
+          <div class="big-bar" style="height:72%;background:var(--teal)"></div>
+          <div class="big-bar" style="height:48%;background:var(--teal);opacity:0.7"></div>
+          <div class="big-bar" style="height:60%;background:var(--teal);opacity:0.7"></div>
+          <div class="big-bar" style="height:70%;background:var(--teal)"></div>
+          <div class="big-bar" style="height:85%;background:var(--teal)"></div>
+          <div class="big-bar" style="height:75%;background:var(--teal)"></div>
+          <div class="big-bar" style="height:90%;background:var(--teal)"></div>
+          <div class="big-bar" style="height:68%;background:var(--teal)"></div>
+        </div>
+        <div class="big-bar-labels">
+          <div class="big-bar-label">Mar 1</div><div class="big-bar-label">3</div>
+          <div class="big-bar-label">5</div><div class="big-bar-label">7</div>
+          <div class="big-bar-label">9</div><div class="big-bar-label">11</div>
+          <div class="big-bar-label">13</div><div class="big-bar-label">15</div>
+          <div class="big-bar-label">17</div><div class="big-bar-label">19</div>
+          <div class="big-bar-label">21</div><div class="big-bar-label">23</div>
+          <div class="big-bar-label">25</div><div class="big-bar-label">27</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <!-- Top Deals Table -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:4px">🏆 Top Deals by Performance</div>
+          <div class="card-sub">Ranked by redemption rate</div>
+          <table class="data-table">
+            <thead>
+              <tr><th>Deal</th><th>Views</th><th>Redeemed</th><th>Rate</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="td-bold">Lunch Special</td><td>1,204</td><td>98</td><td><span class="stat-delta delta-up">8.1%</span></td></tr>
+              <tr><td class="td-bold">Happy Hour 2-for-1</td><td>867</td><td>54</td><td><span class="stat-delta delta-up">6.2%</span></td></tr>
+              <tr><td class="td-bold">Family Bundle</td><td>770</td><td>32</td><td><span class="stat-delta delta-up">4.2%</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Redemptions by hour -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:4px">⏱ Redemptions by Hour</div>
+          <div class="card-sub">Peak redemption times</div>
+          <div class="bar-chart" style="height:80px">
+            <div class="bar" style="height:10%"></div>
+            <div class="bar" style="height:5%"></div>
+            <div class="bar" style="height:8%"></div>
+            <div class="bar" style="height:30%"></div>
+            <div class="bar active-bar" style="height:85%"></div>
+            <div class="bar active-bar" style="height:95%"></div>
+            <div class="bar active-bar" style="height:70%"></div>
+            <div class="bar" style="height:40%"></div>
+            <div class="bar" style="height:60%"></div>
+            <div class="bar active-bar" style="height:80%"></div>
+            <div class="bar" style="height:45%"></div>
+            <div class="bar" style="height:20%"></div>
+          </div>
+          <div class="bar-labels">
+            <div class="bar-label">7a</div><div class="bar-label">8a</div>
+            <div class="bar-label">9a</div><div class="bar-label">10a</div>
+            <div class="bar-label">11a</div><div class="bar-label">12p</div>
+            <div class="bar-label">1p</div><div class="bar-label">2p</div>
+            <div class="bar-label">3p</div><div class="bar-label">4p</div>
+            <div class="bar-label">5p</div><div class="bar-label">6p</div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /analytics -->
+
+
+    <!-- ══════════════════════════════════════════════════════
+         PAGE: INTEGRATIONS
+    ═══════════════════════════════════════════════════════ -->
+    <div class="page" id="page-integrations">
+      <div class="integration-grid">
+
+        <!-- Etsy -->
+        <div class="int-card">
+          <div class="int-header">
+            <div class="int-logo etsy">🛍️</div>
+            <div>
+              <div class="int-title">Etsy</div>
+              <div class="int-status connected">● Connected</div>
+            </div>
+          </div>
+          <div class="sync-row"><span class="sync-label">Shop Name</span><span class="sync-val">JoesPizzaShop</span></div>
+          <div class="sync-row"><span class="sync-label">Last Sync</span><span class="sync-val">Today, 6:00 AM</span></div>
+          <div class="sync-row"><span class="sync-label">Listings Synced</span><span class="sync-val">24 products</span></div>
+          <div class="sync-row"><span class="sync-label">Low Stock Alerts</span><span class="sync-val" style="color:var(--amber)">3 flagged</span></div>
+          <div class="int-details" style="margin-top:12px">PMMY automatically surfaces your featured Etsy listings as deals and generates clearance coupons for low-stock items.</div>
+          <button class="int-btn manage">⚙️  Manage Connection</button>
+        </div>
+
+        <!-- Shopify -->
+        <div class="int-card">
+          <div class="int-header">
+            <div class="int-logo shopify">🛒</div>
+            <div>
+              <div class="int-title">Shopify</div>
+              <div class="int-status disconnected">○ Not Connected</div>
+            </div>
+          </div>
+          <div class="int-details">Connect your Shopify store to automatically generate clearance coupons when inventory drops below your threshold. Supports real-time stock monitoring via webhooks.</div>
+          <div style="margin-bottom:12px">
+            <div class="form-group" style="margin-bottom:8px">
+              <label class="form-label">Store URL</label>
+              <input class="form-input" type="text" placeholder="yourstore.myshopify.com"/>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label">Low Stock Threshold</label>
+              <input class="form-input" type="number" placeholder="10 units" value="10"/>
+            </div>
+          </div>
+          <button class="int-btn connect">🔗  Connect Shopify</button>
+        </div>
+
+        <!-- Stripe -->
+        <div class="int-card">
+          <div class="int-header">
+            <div class="int-logo stripe">💳</div>
+            <div>
+              <div class="int-title">Stripe Billing</div>
+              <div class="int-status connected">● Active — Premium Plan</div>
+            </div>
+          </div>
+          <div class="sync-row"><span class="sync-label">Current Plan</span><span class="sync-val" style="color:var(--amber)">Premium ($20/mo)</span></div>
+          <div class="sync-row"><span class="sync-label">Next Billing</span><span class="sync-val">April 8, 2026</span></div>
+          <div class="sync-row"><span class="sync-label">Payment Method</span><span class="sync-val">Visa ···· 4242</span></div>
+          <div class="int-details" style="margin-top:12px">Manage your subscription, update payment method, or download past invoices.</div>
+          <button class="int-btn manage">📄  Open Billing Portal</button>
+        </div>
+
+        <!-- Firebase -->
+        <div class="int-card">
+          <div class="int-header">
+            <div class="int-logo firebase">🔔</div>
+            <div>
+              <div class="int-title">Push Notifications</div>
+              <div class="int-status connected">● Active — 847 nearby users</div>
+            </div>
+          </div>
+          <div class="sync-row"><span class="sync-label">Radius</span><span class="sync-val">5 miles</span></div>
+          <div class="sync-row"><span class="sync-label">Subscribers in Range</span><span class="sync-val">847 users</span></div>
+          <div class="sync-row"><span class="sync-label">Last Push Sent</span><span class="sync-val">Today, 11:00 AM</span></div>
+          <div class="sync-row"><span class="sync-label">Open Rate</span><span class="sync-val" style="color:var(--green)">24.3%</span></div>
+          <div class="int-details" style="margin-top:12px">When a time-of-day deal activates, PMMY automatically sends a push notification to nearby users.</div>
+          <button class="int-btn manage">⚙️  Manage Settings</button>
+        </div>
+
+      </div>
+    </div><!-- /integrations -->
+
+
+    <!-- ══════════════════════════════════════════════════════
+         PAGE: BILLING
+    ═══════════════════════════════════════════════════════ -->
+    <div class="page" id="page-billing">
+      <div class="billing-tier-cards">
+
+        <div class="tier-card">
+          <div class="tier-tag" style="color:var(--muted)">FREE</div>
+          <div class="tier-price">$0<span>/mo</span></div>
+          <div class="tier-features">
+            <div><span class="feat-yes">✓</span> 1 active deal</div>
+            <div><span class="feat-yes">✓</span> 3 AI coupons/mo</div>
+            <div><span class="feat-no">✗</span> Time scheduling</div>
+            <div><span class="feat-no">✗</span> Integrations</div>
+            <div><span class="feat-no">✗</span> Push notifications</div>
+          </div>
+        </div>
+
+        <div class="tier-card">
+          <div class="tier-tag" style="color:var(--teal)">BASIC</div>
+          <div class="tier-price">$10<span>/mo</span></div>
+          <div class="tier-features">
+            <div><span class="feat-yes">✓</span> 1 product ad</div>
+            <div><span class="feat-yes">✓</span> 10 AI coupons/mo</div>
+            <div><span class="feat-no">✗</span> Time scheduling</div>
+            <div><span class="feat-yes">✓</span> Etsy/Shopify sync</div>
+            <div><span class="feat-no">✗</span> Push notifications</div>
+          </div>
+        </div>
+
+        <div class="tier-card current-plan">
+          <div class="tier-tag" style="color:var(--amber)">⭐ PREMIUM</div>
+          <div class="tier-price">$20<span>/mo</span></div>
+          <div class="tier-features">
+            <div><span class="feat-yes">✓</span> Unlimited deals</div>
+            <div><span class="feat-yes">✓</span> Unlimited AI coupons</div>
+            <div><span class="feat-yes">✓</span> Time scheduling</div>
+            <div><span class="feat-yes">✓</span> All integrations</div>
+            <div><span class="feat-yes">✓</span> Push notifications</div>
+          </div>
+          <div class="current-badge">✓ Your Current Plan</div>
+        </div>
+
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:14px">💳 Payment Method</div>
+          <div class="sync-row"><span class="sync-label">Card</span><span class="sync-val">Visa ···· 4242</span></div>
+          <div class="sync-row"><span class="sync-label">Expires</span><span class="sync-val">09/28</span></div>
+          <div class="sync-row"><span class="sync-label">Next Billing</span><span class="sync-val">April 8, 2026</span></div>
+          <div class="sync-row"><span class="sync-label">Amount</span><span class="sync-val" style="color:var(--teal)">$20.00</span></div>
+          <button class="int-btn manage" style="margin-top:14px">Update Payment Method</button>
+        </div>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:14px">📄 Invoice History</div>
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Plan</th><th>Amount</th><th></th></tr></thead>
+            <tbody>
+              <tr><td>Mar 8, 2026</td><td>Premium</td><td>$20.00</td><td><button class="action-btn act-view">PDF</button></td></tr>
+              <tr><td>Feb 8, 2026</td><td>Premium</td><td>$20.00</td><td><button class="action-btn act-view">PDF</button></td></tr>
+              <tr><td>Jan 8, 2026</td><td>Basic</td><td>$10.00</td><td><button class="action-btn act-view">PDF</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div><!-- /billing -->
+
+
+    <!-- ══════════════════════════════════════════════════════
+         PAGE: PROFILE
+    ═══════════════════════════════════════════════════════ -->
+    <div class="page" id="page-profile">
+      <div class="profile-grid">
+
+        <div class="card avatar-card">
+          <div class="avatar-big">🍕</div>
+          <div class="avatar-name">Joe's Pizza</div>
+          <div class="avatar-category">🍽️ Restaurant</div>
+          <button class="photo-upload-btn">📷 Upload Logo / Photo</button>
+          <div style="margin-top:16px;font-size:0.75rem;color:var(--muted);line-height:1.8;text-align:left;border-top:1px solid var(--border);padding-top:14px">
+            <div><strong style="color:var(--text)">Vendor ID</strong><br/>pmmy-vendor-8f7a2</div>
+            <div style="margin-top:8px"><strong style="color:var(--text)">Member Since</strong><br/>January 2026</div>
+            <div style="margin-top:8px"><strong style="color:var(--text)">Plan</strong><br/><span style="color:var(--amber);font-weight:700">Premium</span></div>
+            <div style="margin-top:8px"><strong style="color:var(--text)">Verified</strong><br/><span style="color:var(--green)">✓ Email Verified</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-bottom:16px">
+            <div class="card-title" style="margin-bottom:14px">🏪 Business Information</div>
+            <div class="two-col" style="margin-bottom:0">
+              <div class="form-group"><label class="form-label">Business Name</label><input class="form-input" value="Joe's Pizza"/></div>
+              <div class="form-group"><label class="form-label">Category</label><select class="form-select"><option selected>🍽️ Restaurant</option><option>🛍️ Retail</option><option>🔧 Service</option></select></div>
+            </div>
+            <div class="two-col" style="margin-bottom:0">
+              <div class="form-group"><label class="form-label">Phone</label><input class="form-input" value="(410) 555-0142"/></div>
+              <div class="form-group"><label class="form-label">Email</label><input class="form-input" value="joe@joespizza.com"/></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Business Address</label>
+              <input class="form-input" value="1420 Main St, Columbia, MD 21044"/>
+            </div>
+            <div class="two-col" style="margin-bottom:0">
+              <div class="form-group"><label class="form-label">Zip Code</label><input class="form-input" value="21044"/></div>
+              <div class="form-group"><label class="form-label">Website <span>(optional)</span></label><input class="form-input" value="joespizza.com"/></div>
+            </div>
+            <button class="topbar-btn btn-teal" style="margin-top:4px">💾 Save Changes</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom:14px">🔔 Notification Preferences</div>
+            <div class="sync-row">
+              <span class="sync-label">Email on new redemption</span>
+              <input type="checkbox" checked style="accent-color:var(--teal);width:16px;height:16px"/>
+            </div>
+            <div class="sync-row">
+              <span class="sync-label">Weekly performance summary</span>
+              <input type="checkbox" checked style="accent-color:var(--teal);width:16px;height:16px"/>
+            </div>
+            <div class="sync-row">
+              <span class="sync-label">Low stock alerts (Etsy/Shopify)</span>
+              <input type="checkbox" checked style="accent-color:var(--teal);width:16px;height:16px"/>
+            </div>
+            <div class="sync-row">
+              <span class="sync-label">Deal activation/deactivation alerts</span>
+              <input type="checkbox" style="accent-color:var(--teal);width:16px;height:16px"/>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /profile -->
+
+  </div><!-- /page-content -->
+</div><!-- /main -->
+
+<div class="wireframe-chip">📐 Dashboard Mockup — PMMY.com</div>
+
+<script>
+const pageMeta = {
+  overview:     { title:'Overview',         sub:'Welcome back, Joe! Here\'s what\'s happening today.' },
+  deals:        { title:'My Deals',         sub:'Manage all your active, paused, and scheduled deals.' },
+  'new-deal':   { title:'Create a Deal',    sub:'Fill in details and let AI generate your coupon instantly.' },
+  analytics:    { title:'Analytics',        sub:'Performance breakdown for all your deals.' },
+  integrations: { title:'Integrations',     sub:'Connect Etsy, Shopify, and manage notifications.' },
+  billing:      { title:'Billing',          sub:'Manage your subscription and payment details.' },
+  profile:      { title:'Business Profile', sub:'Update your business info and preferences.' },
+};
+
+function navigate(pageId, el) {
+  // hide all pages
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + pageId).classList.add('active');
+  // update nav
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (el) el.classList.add('active');
+  // update topbar
+  const meta = pageMeta[pageId];
+  document.getElementById('page-title').textContent = meta.title;
+  document.getElementById('page-sub').textContent   = meta.sub;
+  // scroll to top
+  document.querySelector('.page-content').scrollTop = 0;
+}
+
+function selectStyle(el) {
+  document.querySelectorAll('.style-pill').forEach(p => p.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function updatePreview() {
+  // just a demo — preview stays the same for mockup purposes
+}
+
+function simulateGenerate() {
+  const loading = document.getElementById('ai-loading');
+  const preview = document.getElementById('coupon-preview-wrap');
+  loading.style.display = 'block';
+  preview.style.display = 'none';
+  const codes = ['PMMY-JP3K9X','PMMY-JP7R2M','PMMY-JP5QA1','PMMY-JP8K2R','PMMY-JPXF4T'];
+  setTimeout(() => {
+    loading.style.display = 'none';
+    preview.style.display = 'block';
+    const code = codes[Math.floor(Math.random()*codes.length)];
+    document.getElementById('prev-code').textContent = code;
+    document.querySelector('.coupon-preview-card .cp-code').textContent = code;
+  }, 1800);
+}
+</script>
+</body>
+</html>

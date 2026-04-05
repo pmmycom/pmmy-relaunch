@@ -234,6 +234,35 @@ npm run lint      # Run linter
 - [Supabase SSR Guide](https://supabase.com/docs/guides/auth/server-side/nextjs)
 - [Tailwind CSS](https://tailwindcss.com)
 
----
+
+## Test Users
+chianboy10@gmail.com
+12345678
+
+Example Real USA Addresses (with coordinates):
+Address: 777 Brockton Ave, Abington, MA 02351
+Coords: 42.1215, -71.0125
+Address: 30 Memorial Dr, Avon, MA 02322
+Coords: 42.1384, -71.0186
+Address: 141 Washington Ave Ext, Albany, NY 12205
+Coords: 42.6865, -73.8193
+Address: 300 Colony Place, Plymouth, MA 02360
+Coords: 41.9366, -70.669
+
+## manual inser vendor
+
+INSERT INTO public.vendors (user_id, business_name, category, location_lat, location_lng, zip_code, is_active)
+VALUES (
+  'd33bb139-2a25-4484-becc-bd5d76577448',  -- your user id from the JWT
+  'Archie''s Food Park',
+  'restaurant'::category_enum,
+  42.1215,
+  -71.0125,
+  '02351',
+  TRUE
+);
+
+
+--- 
 
 Built with Next.js 14, Tailwind CSS, and Supabase

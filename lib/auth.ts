@@ -21,6 +21,7 @@ export async function signUpVendor(
     email,
     password,
     options: {
+      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback?next=/vendors/dashboard`,
       data: {
         businessName,
         category,
@@ -87,7 +88,7 @@ export async function resetPassword(email: string) {
  * Get current session from request cookies
  * Used by middleware and API routes to verify authentication
  */
-export async function getSessionFromRequest(request: NextRequest) {
+export async function getSessionFromRequest(_request: NextRequest) {
   const supabase = getSupabaseClient();
 
   // Get session from cookies
@@ -113,10 +114,10 @@ export async function getVendorProfile(userId: string) {
     .from('vendors')
     .select('*')
     .eq('user_id', userId)
-    .single();
+    .maybeSingle();
 
   if (error) throw error;
-  return data;
+  return data; // null when no vendor record exists yet
 }
 
 /**
