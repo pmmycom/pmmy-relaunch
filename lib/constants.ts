@@ -55,6 +55,7 @@ export const API_ROUTES = {
 export const APP_ROUTES = {
   HOME: '/',
   SIGNIN: '/auth/login',
+  LOGOUT: '/auth/logout',
   SIGNUP: '/auth/signup',
   FORGOT_PASSWORD: '/auth/forgot-password',
   VERIFY_EMAIL: '/auth/verify-email',

@@ -35,6 +35,23 @@ export async function signUpVendor(
   if (error) throw error;
   if (!data.user) throw new Error('User creation failed');
 
+  // Explicitly insert vendor record using service role client (don't rely on trigger alone)
+  const serviceClient = getSupabaseServiceClient();
+  const { error: vendorError } = await serviceClient.from('vendors').insert({
+    user_id: data.user.id,
+    business_name: businessName,
+    category: category as 'restaurant' | 'retail' | 'service' | 'grocery',
+    location_lat,
+    location_lng,
+    zip_code,
+    is_active: true,
+  });
+
+  // Log but don't throw — auth user was created; vendor can be created later
+  if (vendorError) {
+    console.error('[AUTH] Failed to create vendor record:', vendorError.message);
+  }
+
   return data;
 }
 

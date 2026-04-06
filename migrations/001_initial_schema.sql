@@ -87,6 +87,11 @@ DO $$ BEGIN
     ON vendors FOR UPDATE USING (auth.uid() = user_id);
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
+DO $$ BEGIN
+  CREATE POLICY "Vendors can insert their own profile"
+    ON vendors FOR INSERT WITH CHECK (auth.uid() = user_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
 -- Deals RLS
 DO $$ BEGIN
   CREATE POLICY "Vendors can view their own deals"
@@ -127,35 +132,7 @@ DO $$ BEGIN
     ON coupon_redemptions FOR INSERT WITH CHECK (true);
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
--- ── TRIGGER: auto-create vendor on signup ─────────────────
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
-BEGIN
-  INSERT INTO public.vendors (
-    user_id,
-    business_name,
-    category,
-    location_lat,
-    location_lng,
-    zip_code,
-    is_active
-  ) VALUES (
-    NEW.id,
-    COALESCE(NEW.raw_user_meta_data->>'businessName', 'Unknown Business'),
-    COALESCE((NEW.raw_user_meta_data->>'category')::category_enum, 'restaurant'::category_enum),
-    COALESCE((NEW.raw_user_meta_data->>'location_lat')::DECIMAL(9,6), 0),
-    COALESCE((NEW.raw_user_meta_data->>'location_lng')::DECIMAL(9,6), 0),
-    COALESCE(NEW.raw_user_meta_data->>'zipCode', ''),
-    TRUE
-  );
-  RETURN NEW;
-EXCEPTION WHEN OTHERS THEN
-  RAISE WARNING 'Error creating vendor record: %', SQLERRM;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
+-- ── Vendor record is created explicitly by the API route (lib/auth.ts signUpVendor)
+-- ── using the service role client. No trigger needed.
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+DROP FUNCTION IF EXISTS public.handle_new_user();

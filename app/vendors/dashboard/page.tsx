@@ -116,7 +116,7 @@ function Sidebar({ active, go }: { active: Page; go: (p: Page) => void }) {
         ))}
 
         <div className="dash-nav-label">Account</div>
-        <Link href={APP_ROUTES.SIGNIN} className="dash-nav-item">
+        <Link href={APP_ROUTES.LOGOUT} className="dash-nav-item">
           <span className="dash-nav-icon">🚪</span> Sign Out
         </Link>
       </nav>

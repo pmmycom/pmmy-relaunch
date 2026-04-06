@@ -239,13 +239,24 @@ npm run lint      # Run linter
 chianboy10@gmail.com
 12345678
 
+chianboy2009@gmail.com
+12345678
+
+archiegcimafranca@gmail.com
+12345678
+87654321
+
 Example Real USA Addresses (with coordinates):
+
 Address: 777 Brockton Ave, Abington, MA 02351
 Coords: 42.1215, -71.0125
+
 Address: 30 Memorial Dr, Avon, MA 02322
 Coords: 42.1384, -71.0186
+
 Address: 141 Washington Ave Ext, Albany, NY 12205
 Coords: 42.6865, -73.8193
+
 Address: 300 Colony Place, Plymouth, MA 02360
 Coords: 41.9366, -70.669
 
