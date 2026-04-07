@@ -10,8 +10,8 @@ export async function signUpVendor(
   password: string,
   businessName: string,
   category: string,
-  location_lat: number,
-  location_lng: number,
+  location_lat: number | null,
+  location_lng: number | null,
   zip_code: string
 ) {
   const supabase = getSupabaseClient();
@@ -41,8 +41,8 @@ export async function signUpVendor(
     user_id: data.user.id,
     business_name: businessName,
     category: category as 'restaurant' | 'retail' | 'service' | 'grocery',
-    location_lat,
-    location_lng,
+    location_lat: location_lat ?? 0,
+    location_lng: location_lng ?? 0,
     zip_code,
     is_active: true,
   });

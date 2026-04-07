@@ -27,7 +27,6 @@ export function HowItWorks() {
         </div>
 
         <div className="steps-grid">
-          <div className="steps-connector" />
           {STEPS.map((step, i) => (
             <div key={step.num} className={`step-card reveal reveal-delay-${i + 1}`}>
               <div className="step-num">{step.num}</div>

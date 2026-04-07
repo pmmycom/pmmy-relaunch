@@ -37,16 +37,21 @@ export default function SignupPage() {
     setError('');
     setIsLoading(true);
 
-    const lat = parseFloat(form.location_lat);
-    const lng = parseFloat(form.location_lng);
+    const lat = form.location_lat !== '' ? parseFloat(form.location_lat) : null;
+    const lng = form.location_lng !== '' ? parseFloat(form.location_lng) : null;
 
-    if (isNaN(lat) || isNaN(lng)) {
-      setError('Please enter valid location coordinates.');
+    if ((lat !== null && isNaN(lat)) || (lng !== null && isNaN(lng))) {
+      setError('Please enter valid coordinates or leave both blank.');
       setIsLoading(false);
       return;
     }
-    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      setError('Latitude must be −90 to 90 and longitude −180 to 180.');
+    if (lat !== null && (lat < -90 || lat > 90)) {
+      setError('Latitude must be between −90 and 90.');
+      setIsLoading(false);
+      return;
+    }
+    if (lng !== null && (lng < -180 || lng > 180)) {
+      setError('Longitude must be between −180 and 180.');
       setIsLoading(false);
       return;
     }
@@ -128,20 +133,20 @@ export default function SignupPage() {
 
             <div className="auth-grid-2">
               <div className="auth-field">
-                <label className="auth-label">Latitude</label>
+                <label className="auth-label">Latitude <span className="auth-label-opt">(optional)</span></label>
                 <input
                   className="auth-input" type="number" step="0.000001" name="location_lat"
                   value={form.location_lat} onChange={set}
-                  placeholder="e.g., 39.2037" required
+                  placeholder="e.g., 39.2037"
                 />
                 <div className="auth-input-hint">−90 to 90</div>
               </div>
               <div className="auth-field">
-                <label className="auth-label">Longitude</label>
+                <label className="auth-label">Longitude <span className="auth-label-opt">(optional)</span></label>
                 <input
                   className="auth-input" type="number" step="0.000001" name="location_lng"
                   value={form.location_lng} onChange={set}
-                  placeholder="e.g., −76.8610" required
+                  placeholder="e.g., −76.8610"
                 />
                 <div className="auth-input-hint">−180 to 180</div>
               </div>

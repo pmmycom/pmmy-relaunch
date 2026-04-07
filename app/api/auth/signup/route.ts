@@ -7,7 +7,7 @@ export async function POST(request: NextRequest) {
     const { email, password, businessName, category, location_lat, location_lng, zip_code } = body;
 
     // Validation
-    if (!email || !password || !businessName || !category || location_lat === undefined || location_lng === undefined || !zip_code) {
+    if (!email || !password || !businessName || !category || !zip_code) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
@@ -21,19 +21,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate location coordinates
-    const lat = parseFloat(String(location_lat));
-    const lng = parseFloat(String(location_lng));
+    // Validate optional location coordinates
+    let lat: number | null = null;
+    let lng: number | null = null;
 
-    if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      return NextResponse.json(
-        { error: 'Invalid location coordinates' },
-        { status: 400 }
-      );
+    if (location_lat !== null && location_lat !== undefined && location_lat !== '') {
+      lat = parseFloat(String(location_lat));
+      if (isNaN(lat) || lat < -90 || lat > 90) {
+        return NextResponse.json({ error: 'Invalid latitude' }, { status: 400 });
+      }
+    }
+    if (location_lng !== null && location_lng !== undefined && location_lng !== '') {
+      lng = parseFloat(String(location_lng));
+      if (isNaN(lng) || lng < -180 || lng > 180) {
+        return NextResponse.json({ error: 'Invalid longitude' }, { status: 400 });
+      }
     }
 
-    // Sign up vendor with Supabase Auth
-    // Vendor record will be auto-created by database trigger
     const authData = await signUpVendor(
       email,
       password,
