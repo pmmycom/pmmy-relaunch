@@ -1,9 +1,11 @@
+import Image from 'next/image';
+
 export function Footer() {
   return (
     <footer className="site-footer">
       <div className="footer-top">
         <div className="footer-brand">
-          <div className="footer-logo">PMMY<span>.com</span></div>
+          <Image src="/pmmy-logo.png" alt="PMMY.com" width={140} height={42} />
           <div className="footer-tagline-text">Post Marketing Materials Your Way</div>
           <div className="footer-desc">The free local deals platform for small businesses, Etsy sellers, and deal-seeking shoppers. Columbia, MD.</div>
         </div>

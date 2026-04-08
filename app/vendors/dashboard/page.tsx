@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { APP_ROUTES } from '@/lib/constants';
 
 type Page = 'overview' | 'deals' | 'new-deal' | 'analytics' | 'integrations' | 'billing' | 'profile';
@@ -59,7 +60,7 @@ function Sidebar({ active, go }: { active: Page; go: (p: Page) => void }) {
   return (
     <aside className="dash-sidebar">
       <div className="dash-sidebar-logo">
-        <div className="dash-logo-mark">PMMY<span>.com</span></div>
+        <Image src="/pmmy-logo.png" alt="PMMY.com" width={120} height={36} priority />
         <div className="dash-logo-sub">Post Marketing Materials Your Way</div>
         <div className="dash-logo-sub" style={{ opacity: 0.45, fontSize: '0.6rem' }}>Vendor Dashboard</div>
       </div>

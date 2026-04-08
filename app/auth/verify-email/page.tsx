@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { APP_ROUTES } from '@/lib/constants';
 
 function VerifyEmailContent() {
@@ -43,7 +44,7 @@ function VerifyEmailContent() {
     <div className="auth-page">
       <div className="auth-center">
         <Link href={APP_ROUTES.HOME} className="auth-center-logo">
-          PMMY<span>.</span>com
+          <Image src="/pmmy-logo.png" alt="PMMY.com" width={120} height={36} priority />
         </Link>
 
         <div className="auth-card">

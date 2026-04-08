@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { APP_ROUTES } from '@/lib/constants';
 
 export default function LoginPage() {
@@ -48,7 +49,7 @@ export default function LoginPage() {
         {/* Left — brand */}
         <div className="auth-brand">
           <Link href={APP_ROUTES.HOME} className="auth-brand-logo">
-            PMMY<span>.</span>com
+            <Image src="/pmmy-logo.png" alt="PMMY.com" width={200} height={60} priority />
           </Link>
           <h1 className="auth-brand-h">Welcome back<br />to PMMY.</h1>
           <p className="auth-brand-sub">

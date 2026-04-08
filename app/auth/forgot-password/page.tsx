@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { APP_ROUTES } from '@/lib/constants';
 
 export default function ForgotPasswordPage() {
@@ -37,7 +38,7 @@ export default function ForgotPasswordPage() {
     <div className="auth-page">
       <div className="auth-center">
         <Link href={APP_ROUTES.HOME} className="auth-center-logo">
-          PMMY<span>.</span>com
+          <Image src="/pmmy-logo.png" alt="PMMY.com" width={180} height={54} priority />
         </Link>
 
         <div className="auth-card">

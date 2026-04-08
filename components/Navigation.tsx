@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { APP_ROUTES } from '@/lib/constants';
 
 export function Navigation() {
@@ -18,7 +19,7 @@ export function Navigation() {
     <nav id="navbar" className={`navbar${isScrolled ? ' scrolled' : ''}`}>
       <div className="nav-left">
         <Link href={APP_ROUTES.HOME} className="nav-logo">
-          PMMY<span className="nav-logo-dot">.</span><span className="nav-logo-com">com</span>
+          <Image src="/pmmy-logo.png" alt="PMMY.com" width={120} height={36} priority />
         </Link>
         <span className="nav-tagline">Post Marketing Materials Your Way</span>
       </div>
