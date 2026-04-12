@@ -1,240 +1,405 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { createBrowserClient } from '@supabase/ssr';
 import { APP_ROUTES } from '@/lib/constants';
 
 type Page = 'overview' | 'deals' | 'new-deal' | 'analytics' | 'integrations' | 'billing' | 'profile';
+type DealStatus = 'Live' | 'Paused' | 'Expired' | 'Weekend';
+type Plan = 'free' | 'basic' | 'premium';
 
-// ─── Static mock data ──────────────────────────────────────────
-const STATS = [
-  { icon: '🏷️', iconClass: 'dash-icon-teal', value: '3',    label: 'Active Deals',         delta: '↑ 2',   deltaClass: 'dash-delta-up' },
-  { icon: '👁️', iconClass: 'dash-icon-amber', value: '2,841', label: 'Deal Views (30 days)', delta: '↑ 18%', deltaClass: 'dash-delta-up' },
-  { icon: '🎫', iconClass: 'dash-icon-green', value: '184',  label: 'Coupons Redeemed',     delta: '↑ 31%', deltaClass: 'dash-delta-up' },
-  { icon: '💰', iconClass: 'dash-icon-blue',  value: '6.5%', label: 'Redemption Rate',      delta: '↑ 12%', deltaClass: 'dash-delta-up' },
-];
+// ─── DB types ───────────────────────────────────────────────────
+interface DealRow {
+  id: string;
+  title: string;
+  description: string | null;
+  discount_type: 'percent' | 'fixed' | 'bogo' | 'free_item';
+  discount_value: number;
+  coupon_code: string;
+  views: number;
+  redemptions: number;
+  is_active: boolean;
+  expires_at: string | null;
+  starts_at: string | null;
+  time_start_hour: number | null;
+  time_end_hour: number | null;
+  source: string;
+}
 
-const DEALS_DATA = [
-  { dot: '#0D9488', name: '$5 Lunch Special (Any Slice + Drink)', meta: '⏱ 11am–3pm  ·  Expires Jul 31', redeemed: 98,  status: 'Live',    statusClass: 'dash-status-live' },
-  { dot: '#F59E0B', name: 'Happy Hour: 2-for-1 Appetizers',      meta: '⏱ 3pm–5pm  ·  Daily',           redeemed: 54,  status: 'Live',    statusClass: 'dash-status-live' },
-  { dot: '#3B82F6', name: 'Family Bundle: Large Pizza + 4 Drinks',meta: '⏱ 5pm–9pm  ·  Weekend only',    redeemed: 32,  status: 'Weekend', statusClass: 'dash-status-scheduled' },
-];
+interface RedemptionRow {
+  id: string;
+  deal_id: string;
+  created_at: string;
+  deals: { title: string; coupon_code: string } | null;
+}
 
-const ACTIVITY = [
-  { dotClass: 'dash-a-green', icon: '🎫', text: <><strong>Coupon redeemed</strong> — Lunch Special</>, time: '2 minutes ago  ·  Code: PMMY-JP2X4F' },
-  { dotClass: 'dash-a-blue',  icon: '👁️', text: <><strong>47 new views</strong> — Happy Hour deal</>,   time: '18 minutes ago' },
-  { dotClass: 'dash-a-amber', icon: '⏰', text: <><strong>Deal activated</strong> — Happy Hour 3pm window opened</>, time: 'Today at 3:00 PM' },
-  { dotClass: 'dash-a-green', icon: '🎫', text: <><strong>Coupon redeemed</strong> — Lunch Special</>,  time: 'Today at 1:42 PM' },
-  { dotClass: 'dash-a-red',   icon: '⏰', text: <><strong>Deal deactivated</strong> — Lunch Special 3pm window closed</>, time: 'Today at 3:00 PM' },
-];
+interface OverviewLiveData {
+  deals: DealRow[];
+  weeklyBars: number[];
+  weeklyLabels: string[];
+  activity: RedemptionRow[];
+  loading: boolean;
+}
 
-const ALL_DEALS = [
-  { name: '$5 Lunch Special (Slice + Drink)',  cat: 'Restaurant', discount: '$5 Fixed',  schedule: '11am–3pm Daily',     views: '1,204', redeemed: '98',  status: 'Live',    statusClass: 'dash-status-live',    actions: ['edit','pause'] },
-  { name: 'Happy Hour: 2-for-1 Appetizers',    cat: 'Restaurant', discount: 'BOGO',      schedule: '3pm–5pm Daily',      views: '867',   redeemed: '54',  status: 'Live',    statusClass: 'dash-status-live',    actions: ['edit','pause'] },
-  { name: 'Family Bundle: Large Pizza + 4 Drinks', cat: 'Restaurant', discount: '20% Off', schedule: '5pm–9pm Weekends', views: '770',   redeemed: '32',  status: 'Weekend', statusClass: 'dash-status-scheduled', actions: ['edit','pause'] },
-  { name: 'Early Bird Breakfast Combo',         cat: 'Restaurant', discount: '15% Off',  schedule: '6am–11am Daily',     views: '342',   redeemed: '12',  status: 'Paused',  statusClass: 'dash-status-paused',  actions: ['edit','resume'] },
-  { name: "Valentine's Day Dinner Special",     cat: 'Restaurant', discount: '$10 Off',  schedule: 'Feb 14 Only',        views: '2,100', redeemed: '210', status: 'Expired', statusClass: 'dash-status-expired', actions: ['duplicate','delete'] },
-];
+const getDealStatus = (d: DealRow): DealStatus => {
+  if (d.expires_at && new Date(d.expires_at) < new Date()) return 'Expired';
+  if (!d.is_active) return 'Paused';
+  return 'Live';
+};
 
-const VIEW_BARS = [40,55,35,70,60,90,75];
-const VIEW_LABELS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-const BIG_BARS = [45,52,38,65,55,80,72,48,60,70,85,75,90,68];
-const BIG_LABELS = ['Mar 1','3','5','7','9','11','13','15','17','19','21','23','25','27'];
-const HOUR_BARS = [10,5,8,30,85,95,70,40,60,80,45,20];
+const fmt = (n: number) => n.toLocaleString();
+
+const BIG_BARS    = [45,52,38,65,55,80,72,48,60,70,85,75,90,68];
+const BIG_LABELS  = ['Mar 1','3','5','7','9','11','13','15','17','19','21','23','25','27'];
+const HOUR_BARS   = [10,5,8,30,85,95,70,40,60,80,45,20];
 const HOUR_LABELS = ['7a','8a','9a','10a','11a','12p','1p','2p','3p','4p','5p','6p'];
 
 const PAGE_META: Record<Page, { title: string; sub: string }> = {
-  'overview':     { title: 'Overview',          sub: "Welcome back! Here's what's happening today." },
-  'deals':        { title: 'My Deals',           sub: 'Manage your active and scheduled deals.' },
-  'new-deal':     { title: 'Create Deal',        sub: 'Fill in your deal details — AI generates the coupon.' },
-  'analytics':    { title: 'Analytics',          sub: 'Track views, redemptions, and performance.' },
-  'integrations': { title: 'Integrations',       sub: 'Connect your store and payment accounts.' },
-  'billing':      { title: 'Billing',            sub: 'Manage your subscription and payment method.' },
-  'profile':      { title: 'Business Profile',   sub: 'Update your business information and settings.' },
+  'overview':     { title:'Overview',         sub:"Welcome back! Here's what's happening today." },
+  'deals':        { title:'My Deals',          sub:'Manage your active and scheduled deals.' },
+  'new-deal':     { title:'Create Deal',       sub:'Fill in your deal details — AI generates the coupon.' },
+  'analytics':    { title:'Analytics',         sub:'Track visits, redemptions, and performance.' },
+  'integrations': { title:'Integrations',      sub:'Connect your store and payment accounts.' },
+  'billing':      { title:'Billing',           sub:'Manage your subscription and payment method.' },
+  'profile':      { title:'Business Profile',  sub:'Update your business information and settings.' },
 };
 
-// ─── Sub-components ────────────────────────────────────────────
+const STATUS_CLASS: Record<DealStatus, string> = {
+  Live:'dash-status-live', Paused:'dash-status-paused', Expired:'dash-status-expired', Weekend:'dash-status-scheduled',
+};
 
-function Sidebar({ active, go }: { active: Page; go: (p: Page) => void }) {
+// ─── Shared modal ───────────────────────────────────────────────
+interface ModalProps { title: string; body: string; confirmLabel: string; confirmClass: string; onConfirm: () => void; onCancel: () => void; }
+function ConfirmModal({ title, body, confirmLabel, confirmClass, onConfirm, onCancel }: ModalProps) {
   return (
-    <aside className="dash-sidebar">
-      <div className="dash-sidebar-logo">
-        <Image src="/pmmy-logo.png" alt="PMMY.com" width={120} height={36} priority />
-        <div className="dash-logo-sub">Post Marketing Materials Your Way</div>
-        <div className="dash-logo-sub" style={{ opacity: 0.45, fontSize: '0.6rem' }}>Vendor Dashboard</div>
-      </div>
-
-      <div className="dash-sidebar-vendor">
-        <div className="dash-vendor-avatar">🍕</div>
-        <div>
-          <div className="dash-vendor-name">Joe&apos;s Pizza</div>
-          <div className="dash-vendor-tier">⭐ PREMIUM</div>
+    <div className="dash-modal-overlay" onClick={onCancel}>
+      <div className="dash-modal" onClick={e => e.stopPropagation()}>
+        <div className="dash-modal-title">{title}</div>
+        <div className="dash-modal-body">{body}</div>
+        <div className="dash-modal-actions">
+          <button className="dash-topbar-btn dash-btn-ghost" onClick={onCancel}>Cancel</button>
+          <button className={`dash-topbar-btn ${confirmClass}`} onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>
-
-      <nav className="dash-sidebar-nav">
-        <div className="dash-nav-label">Main</div>
-        {([
-          { id: 'overview',  icon: '📊', label: 'Overview' },
-          { id: 'deals',     icon: '🏷️', label: 'My Deals', badge: '3', badgeClass: 'green' },
-          { id: 'new-deal',  icon: '✨', label: 'Create Deal' },
-          { id: 'analytics', icon: '📈', label: 'Analytics' },
-        ] as const).map(item => (
-          <div
-            key={item.id}
-            className={`dash-nav-item${active === item.id ? ' active' : ''}`}
-            onClick={() => go(item.id as Page)}
-          >
-            <span className="dash-nav-icon">{item.icon}</span>
-            {item.label}
-            {'badge' in item && <span className={`dash-nav-badge ${item.badgeClass}`}>{item.badge}</span>}
-          </div>
-        ))}
-
-        <div className="dash-nav-label">Integrations</div>
-        <div
-          className={`dash-nav-item${active === 'integrations' ? ' active' : ''}`}
-          onClick={() => go('integrations')}
-        >
-          <span className="dash-nav-icon">🔗</span> Integrations
-          <span className="dash-nav-badge">1</span>
-        </div>
-
-        <div className="dash-nav-label">Account</div>
-        {([
-          { id: 'billing', icon: '💳', label: 'Billing' },
-          { id: 'profile', icon: '🏪', label: 'Business Profile' },
-        ] as const).map(item => (
-          <div
-            key={item.id}
-            className={`dash-nav-item${active === item.id ? ' active' : ''}`}
-            onClick={() => go(item.id as Page)}
-          >
-            <span className="dash-nav-icon">{item.icon}</span>
-            {item.label}
-          </div>
-        ))}
-
-          <div className="dash-nav-label">Account</div>
-          <Link href={APP_ROUTES.LOGOUT} className="dash-nav-item">
-            <span className="dash-nav-icon">🚪</span> Sign Out
-          </Link>
-      </nav>
-
-      <div className="dash-sidebar-bottom">
-        <div className="dash-upgrade-card">
-          <p>You&apos;re on <strong style={{ color: 'var(--amber)' }}>Premium</strong>. Unlimited deals + time-of-day automation active.</p>
-          <button className="dash-upgrade-btn">Manage Subscription</button>
-        </div>
-      </div>
-    </aside>
+    </div>
   );
 }
 
-function Overview({ go }: { go: (p: Page) => void }) {
+// ─── Toggle switch ──────────────────────────────────────────────
+function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button className={`dash-toggle${on ? ' on' : ''}`} onClick={() => onChange(!on)} aria-pressed={on}>
+      <span className="dash-toggle-thumb" />
+    </button>
+  );
+}
+
+// ─── Sidebar ────────────────────────────────────────────────────
+const PLAN_ICON: Record<Plan, string> = { free: '✦', basic: '⭐', premium: '👑' };
+
+function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl }: {
+  active: Page; go: (p: Page) => void; open: boolean; onClose: () => void;
+  plan: Plan; businessName: string; logoUrl: string | null;
+}) {
+  const locked = (requiredPlan: Plan) => {
+    const order: Plan[] = ['free','basic','premium'];
+    return order.indexOf(plan) < order.indexOf(requiredPlan);
+  };
+
+  const nav = (p: Page) => { go(p); onClose(); };
+
   return (
     <>
+      {open && <div className="dash-sidebar-overlay" onClick={onClose} />}
+      <aside className={`dash-sidebar${open ? ' dash-sidebar--open' : ''}`}>
+        <div className="dash-sidebar-logo">
+          <Image src="/pmmy-logo.png" alt="PMMY.com" width={120} height={36} priority />
+          <div className="dash-logo-sub">Post Marketing Materials Your Way</div>
+          <div className="dash-logo-sub" style={{ opacity:0.45, fontSize:'0.6rem' }}>Vendor Dashboard</div>
+        </div>
+
+        <div className="dash-sidebar-vendor">
+          <div className="dash-vendor-avatar" style={{ overflow:'hidden' }}>
+            {logoUrl
+              ? <img src={logoUrl} alt={businessName} style={{ width:'100%', height:'100%', objectFit:'cover', borderRadius:'50%' }} />
+              : '🏪'
+            }
+          </div>
+          <div>
+            <div className="dash-vendor-name">{businessName || 'Your Business'}</div>
+            <div className="dash-vendor-tier">{PLAN_ICON[plan]} {plan.toUpperCase()}</div>
+          </div>
+        </div>
+
+        <nav className="dash-sidebar-nav">
+          <div className="dash-nav-label">Main</div>
+          {([
+            { id:'overview',  icon:'📊', label:'Overview' },
+            { id:'deals',     icon:'🏷️', label:'My Deals', badge:'3', badgeClass:'green' },
+            { id:'new-deal',  icon:'✨', label:'Create Deal' },
+            { id:'analytics', icon:'📈', label:'Analytics', req:'basic' as Plan },
+          ] as const).map(item => {
+            const isLocked = 'req' in item && locked(item.req);
+            return (
+              <div
+                key={item.id}
+                className={`dash-nav-item${active === item.id ? ' active' : ''}${isLocked ? ' locked' : ''}`}
+                onClick={() => isLocked ? null : nav(item.id as Page)}
+                title={isLocked ? 'Upgrade to Basic or higher' : undefined}
+              >
+                <span className="dash-nav-icon">{item.icon}</span>
+                {item.label}
+                {isLocked && <span className="dash-nav-lock">🔒</span>}
+                {'badge' in item && !isLocked && (
+                  <span className={`dash-nav-badge ${item.badgeClass}`}>{item.badge}</span>
+                )}
+              </div>
+            );
+          })}
+
+          <div className="dash-nav-label">Integrations</div>
+          {(() => {
+            const isLocked = locked('basic');
+            return (
+              <div
+                className={`dash-nav-item${active === 'integrations' ? ' active' : ''}${isLocked ? ' locked' : ''}`}
+                onClick={() => isLocked ? null : nav('integrations')}
+              >
+                <span className="dash-nav-icon">🔗</span> Integrations
+                {isLocked ? <span className="dash-nav-lock">🔒</span> : <span className="dash-nav-badge">1</span>}
+              </div>
+            );
+          })()}
+
+          <div className="dash-nav-label">Account</div>
+          {([
+            { id:'billing', icon:'💳', label:'Billing' },
+            { id:'profile', icon:'🏪', label:'Business Profile' },
+          ] as const).map(item => (
+            <div
+              key={item.id}
+              className={`dash-nav-item${active === item.id ? ' active' : ''}`}
+              onClick={() => nav(item.id as Page)}
+            >
+              <span className="dash-nav-icon">{item.icon}</span>
+              {item.label}
+            </div>
+          ))}
+
+          <div className="dash-nav-label">Session</div>
+          <Link href={APP_ROUTES.LOGOUT} className="dash-nav-item">
+            <span className="dash-nav-icon">🚪</span> Sign Out
+          </Link>
+        </nav>
+
+        <div className="dash-sidebar-bottom">
+          <div className="dash-upgrade-card">
+            {plan === 'premium'
+              ? <p>You&apos;re on <strong style={{ color:'var(--amber)' }}>Premium</strong>. Unlimited deals + time-of-day automation active.</p>
+              : <p>Upgrade to <strong style={{ color:'var(--amber)' }}>Premium</strong> for unlimited deals and analytics.</p>
+            }
+            <button className="dash-upgrade-btn">Manage Subscription</button>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+// ─── Overview ───────────────────────────────────────────────────
+const DONUT_COLORS = ['#0D9488', '#F59E0B', '#3B82F6'];
+const C = 201; // circumference ≈ 2π×32
+
+const relTime = (iso: string) => {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return new Date(iso).toLocaleDateString();
+};
+
+function Overview({ go, liveData }: { go: (p: Page) => void; liveData: OverviewLiveData }) {
+  const { deals, weeklyBars, weeklyLabels, activity, loading } = liveData;
+
+  // ── KPI ──────────────────────────────────────────────────────
+  const totalVisits      = deals.reduce((s, d) => s + (d.views || 0), 0);
+  const activeDeals      = deals.filter(d => d.is_active).length;
+  const totalRedemptions = deals.reduce((s, d) => s + (d.redemptions || 0), 0);
+  const revenue          = deals.reduce((s, d) =>
+    d.discount_type === 'fixed' ? s + (d.discount_value * (d.redemptions || 0)) : s, 0);
+
+  const kpi = [
+    { icon:'👁️', iconClass:'dash-icon-amber', value: loading ? '—' : fmt(totalVisits),       label:'Total Visits',      delta:'Live', deltaClass:'dash-delta-up' },
+    { icon:'🏷️', iconClass:'dash-icon-teal',  value: loading ? '—' : String(activeDeals),    label:'Active Deals',      delta:'Live', deltaClass:'dash-delta-up' },
+    { icon:'💰', iconClass:'dash-icon-green', value: loading ? '—' : `$${fmt(revenue)}`,      label:'Revenue Driven',    delta:'Live', deltaClass:'dash-delta-up' },
+    { icon:'🎫', iconClass:'dash-icon-blue',  value: loading ? '—' : fmt(totalRedemptions),  label:'Coupons Generated', delta:'Live', deltaClass:'dash-delta-up' },
+  ];
+
+  // ── Donut ─────────────────────────────────────────────────────
+  const topByRed = [...deals].sort((a, b) => (b.redemptions||0) - (a.redemptions||0)).slice(0, 3);
+  const redTotal = Math.max(topByRed.reduce((s, d) => s + (d.redemptions||0), 0), 1);
+  let dashOffset = 0;
+  const donutSegs = topByRed.map((d, i) => {
+    const dash = Math.round(((d.redemptions||0) / redTotal) * C);
+    const seg  = { dash, gap: C - dash, offset: -dashOffset, color: DONUT_COLORS[i], name: d.title, value: d.redemptions||0 };
+    dashOffset += dash;
+    return seg;
+  });
+
+  // ── Top Deals ────────────────────────────────────────────────
+  const topDeals = [...deals]
+    .map(d => ({
+      name:     d.title,
+      visits:   fmt(d.views || 0),
+      redeemed: fmt(d.redemptions || 0),
+      rate:     d.views ? ((( d.redemptions||0) / d.views) * 100).toFixed(1) + '%' : '0%',
+      status:   getDealStatus(d),
+    }))
+    .sort((a, b) => parseFloat(b.rate) - parseFloat(a.rate))
+    .slice(0, 5);
+
+  return (
+    <>
+      {/* KPI cards */}
       <div className="dash-stats-grid">
-        {STATS.map(s => (
+        {kpi.map(s => (
           <div key={s.label} className="dash-stat-card">
             <div className="dash-stat-top">
               <div className={`dash-stat-icon ${s.iconClass}`}>{s.icon}</div>
               <span className={`dash-stat-delta ${s.deltaClass}`}>{s.delta}</span>
             </div>
-            <div className="dash-stat-value">{s.value}</div>
+            <div className={`dash-stat-value${loading ? ' dash-skeleton' : ''}`}>{s.value}</div>
             <div className="dash-stat-label">{s.label}</div>
           </div>
         ))}
       </div>
 
+      {/* Bar chart + Donut */}
       <div className="dash-col-7-5">
         <div className="dash-card">
           <div className="dash-card-header">
             <div>
-              <div className="dash-card-title">📊 Deal Views — Last 7 Days</div>
-              <div className="dash-card-sub">Daily impressions across all active deals</div>
+              <div className="dash-card-title">📊 Redemptions — Last 7 Days</div>
+              <div className="dash-card-sub">Daily coupon redemptions</div>
             </div>
             <span className="dash-pill dash-pill-teal">This Week</span>
           </div>
-          <div className="dash-bar-chart">
-            {VIEW_BARS.map((h, i) => (
-              <div key={i} className={`dash-bar${i >= 5 ? ' hi' : ''}`} style={{ height: `${h}%` }} />
-            ))}
-          </div>
-          <div className="dash-bar-labels">
-            {VIEW_LABELS.map(l => <div key={l} className="dash-bar-label">{l}</div>)}
-          </div>
+          {loading ? (
+            <div className="dash-skeleton" style={{ height:80, borderRadius:6, margin:'12px 0' }} />
+          ) : (
+            <>
+              <div className="dash-bar-chart">
+                {weeklyBars.map((h, i) => (
+                  <div key={i} className={`dash-bar${i === weeklyBars.length - 1 ? ' hi' : ''}`} style={{ height:`${Math.max(h, 4)}%` }} />
+                ))}
+              </div>
+              <div className="dash-bar-labels">
+                {weeklyLabels.map(l => <div key={l} className="dash-bar-label">{l}</div>)}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="dash-card">
           <div className="dash-card-header">
             <div>
               <div className="dash-card-title">🎯 Redemptions by Deal</div>
-              <div className="dash-card-sub">Last 30 days</div>
+              <div className="dash-card-sub">All time</div>
             </div>
           </div>
-          <div className="dash-donut-wrap">
-            <svg width="90" height="90" viewBox="0 0 90 90" className="dash-donut-svg">
-              <circle cx="45" cy="45" r="32" fill="none" stroke="#E2E8F0" strokeWidth="14"/>
-              <circle cx="45" cy="45" r="32" fill="none" stroke="#0D9488" strokeWidth="14" strokeDasharray="80 121" strokeDashoffset="25" transform="rotate(-90 45 45)"/>
-              <circle cx="45" cy="45" r="32" fill="none" stroke="#F59E0B" strokeWidth="14" strokeDasharray="60 141" strokeDashoffset="-55" transform="rotate(-90 45 45)"/>
-              <circle cx="45" cy="45" r="32" fill="none" stroke="#3B82F6" strokeWidth="14" strokeDasharray="40 161" strokeDashoffset="-115" transform="rotate(-90 45 45)"/>
-            </svg>
-            <div className="dash-donut-legend">
-              {[['#0D9488','Lunch Special','98'],['#F59E0B','Happy Hour 2-for-1','54'],['#3B82F6','Family Bundle','32']].map(([c,l,v]) => (
-                <div key={l} className="dash-legend-item">
-                  <div className="dash-legend-dot" style={{ background: c }} />
-                  <span className="dash-legend-label">{l}</span>
-                  <span className="dash-legend-val">{v}</span>
-                </div>
-              ))}
+          {loading ? (
+            <div className="dash-skeleton" style={{ height:90, borderRadius:'50%', width:90, margin:'12px auto' }} />
+          ) : donutSegs.length === 0 ? (
+            <div style={{ color:'var(--muted)', fontSize:'0.82rem', textAlign:'center', padding:'20px 0' }}>No redemptions yet</div>
+          ) : (
+            <div className="dash-donut-wrap">
+              <svg width="90" height="90" viewBox="0 0 90 90" className="dash-donut-svg">
+                <circle cx="45" cy="45" r="32" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="14"/>
+                {donutSegs.map((seg, i) => (
+                  <circle key={i} cx="45" cy="45" r="32" fill="none"
+                    stroke={seg.color} strokeWidth="14"
+                    strokeDasharray={`${seg.dash} ${seg.gap}`}
+                    strokeDashoffset={seg.offset}
+                    transform="rotate(-90 45 45)"
+                  />
+                ))}
+              </svg>
+              <div className="dash-donut-legend">
+                {donutSegs.map(seg => (
+                  <div key={seg.name} className="dash-legend-item">
+                    <div className="dash-legend-dot" style={{ background:seg.color }} />
+                    <span className="dash-legend-label">{seg.name}</span>
+                    <span className="dash-legend-val">{seg.value}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
+      {/* Top deals + Activity */}
       <div className="dash-two-col">
         <div className="dash-card">
           <div className="dash-card-header">
             <div>
-              <div className="dash-card-title">🏷️ Active Deals</div>
-              <div className="dash-card-sub">Currently live on PMMY</div>
+              <div className="dash-card-title">🏆 Top Deals</div>
+              <div className="dash-card-sub">Ranked by redemption rate</div>
             </div>
-            <button className="dash-topbar-btn dash-btn-ghost" style={{ fontSize: '0.74rem', padding: '5px 10px' }} onClick={() => go('deals')}>View All</button>
+            <button className="dash-topbar-btn dash-btn-ghost" style={{ fontSize:'0.74rem', padding:'5px 10px' }} onClick={() => go('deals')}>View All</button>
           </div>
-          <div className="dash-deal-list">
-            {DEALS_DATA.map(d => (
-              <div key={d.name} className="dash-deal-row">
-                <div className="dash-deal-dot" style={{ background: d.dot }} />
-                <div className="dash-deal-info">
-                  <div className="dash-deal-name">{d.name}</div>
-                  <div className="dash-deal-meta">{d.meta}</div>
-                </div>
-                <div className="dash-deal-stat">
-                  <div className="dash-deal-stat-num">{d.redeemed}</div>
-                  <div className="dash-deal-stat-label">redeemed</div>
-                </div>
-                <span className={`dash-deal-status ${d.statusClass}`}>{d.status}</span>
-              </div>
-            ))}
-          </div>
+          {loading ? (
+            <div className="dash-skeleton" style={{ height:80, borderRadius:6, marginTop:8 }} />
+          ) : topDeals.length === 0 ? (
+            <div style={{ color:'var(--muted)', fontSize:'0.82rem', padding:'16px 0' }}>No deals yet. <button className="dash-topbar-btn dash-btn-teal" style={{ marginLeft:8 }} onClick={() => go('new-deal')}>Create one →</button></div>
+          ) : (
+            <table className="dash-data-table" style={{ marginTop:'8px' }}>
+              <thead><tr><th>Deal</th><th>Visits</th><th>Redeemed</th><th>Rate</th><th>Status</th></tr></thead>
+              <tbody>
+                {topDeals.map(d => (
+                  <tr key={d.name}>
+                    <td className="dash-td-bold">{d.name}</td>
+                    <td>{d.visits}</td>
+                    <td>{d.redeemed}</td>
+                    <td><span className="dash-stat-delta dash-delta-up">{d.rate}</span></td>
+                    <td><span className={`dash-deal-status ${STATUS_CLASS[d.status]}`}>{d.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
 
         <div className="dash-card">
           <div className="dash-card-header">
             <div>
               <div className="dash-card-title">⚡ Recent Activity</div>
-              <div className="dash-card-sub">Live updates</div>
+              <div className="dash-card-sub" style={{ display:'flex', alignItems:'center', gap:'6px' }}>
+                <span className="dash-live-dot" />Live updates
+              </div>
             </div>
           </div>
           <div className="dash-activity-feed">
-            {ACTIVITY.map((a, i) => (
-              <div key={i} className="dash-activity-item">
-                <div className={`dash-activity-dot ${a.dotClass}`}>{a.icon}</div>
+            {loading && (
+              <div className="dash-skeleton" style={{ height:60, borderRadius:6 }} />
+            )}
+            {!loading && activity.length === 0 && (
+              <div style={{ color:'var(--muted)', fontSize:'0.82rem' }}>No redemptions yet.</div>
+            )}
+            {!loading && activity.map(a => (
+              <div key={a.id} className="dash-activity-item">
+                <div className="dash-activity-dot dash-a-green">🎫</div>
                 <div>
-                  <div className="dash-activity-main">{a.text}</div>
-                  <div className="dash-activity-time">{a.time}</div>
+                  <div className="dash-activity-main">
+                    <strong>Coupon redeemed</strong>
+                    {a.deals?.title ? ` — ${a.deals.title}` : ''}
+                    {a.deals?.coupon_code ? <span style={{ color:'var(--muted)', fontSize:'0.75rem' }}> · {a.deals.coupon_code}</span> : null}
+                  </div>
+                  <div className="dash-activity-time">{relTime(a.created_at)}</div>
                 </div>
               </div>
             ))}
@@ -245,65 +410,261 @@ function Overview({ go }: { go: (p: Page) => void }) {
   );
 }
 
-function Deals({ go }: { go: (p: Page) => void }) {
+// ─── My Deals ───────────────────────────────────────────────────
+type DBModalState = { type: 'delete' | 'pause' | 'resume' | 'duplicate'; deal: DealRow } | null;
+
+const fmtDiscount = (d: DealRow) => {
+  switch (d.discount_type) {
+    case 'percent':   return `${d.discount_value}% Off`;
+    case 'fixed':     return `$${d.discount_value} Off`;
+    case 'bogo':      return 'BOGO';
+    case 'free_item': return 'Free Item';
+    default:          return String(d.discount_value);
+  }
+};
+
+const fmtSchedule = (d: DealRow) => {
+  const h12 = (h: number) => h === 0 ? '12am' : h < 12 ? `${h}am` : h === 12 ? '12pm' : `${h - 12}pm`;
+  if (d.time_start_hour != null && d.time_end_hour != null)
+    return `${h12(d.time_start_hour)}–${h12(d.time_end_hour)} Daily`;
+  if (d.expires_at)
+    return `Expires ${new Date(d.expires_at).toLocaleDateString()}`;
+  return 'Always active';
+};
+
+const DEALS_SELECT = 'id, title, description, discount_type, discount_value, coupon_code, views, redemptions, is_active, expires_at, starts_at, time_start_hour, time_end_hour, source';
+
+function Deals({ go, vendorId }: { go: (p: Page) => void; vendorId: string | null }) {
+  const [deals, setDeals]   = useState<DealRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<'all' | DealStatus>('all');
+  const [page, setPage]     = useState(1);
+  const [modal, setModal]   = useState<DBModalState>(null);
+  const [acting, setActing] = useState(false);
+  const [toast, setToast]   = useState('');
+  const PER_PAGE = 5;
+
+  const sb = () => createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  );
+
+  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
+
+  // Load deals from DB
+  const loadDeals = async (vid: string) => {
+    setLoading(true);
+    const { data, error } = await sb().from('deals').select(DEALS_SELECT).eq('vendor_id', vid).order('created_at', { ascending: false });
+    if (!error) setDeals((data || []) as DealRow[]);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    if (vendorId) loadDeals(vendorId);
+    else setLoading(false);
+  }, [vendorId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Derived status from DB fields
+  const getStatus = (d: DealRow): DealStatus => {
+    if (d.expires_at && new Date(d.expires_at) < new Date()) return 'Expired';
+    if (!d.is_active) return 'Paused';
+    return 'Live';
+  };
+
+  const filtered = deals.filter(d => {
+    const matchSearch = d.title.toLowerCase().includes(search.toLowerCase());
+    const matchFilter = filter === 'all' || getStatus(d) === filter;
+    return matchSearch && matchFilter;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const paginated  = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const confirmAction = async () => {
+    if (!modal || !vendorId || acting) return;
+    const { type, deal } = modal;
+    setActing(true);
+    const supabase = sb();
+
+    try {
+      if (type === 'pause') {
+        const { error } = await supabase.from('deals').update({ is_active: false }).eq('id', deal.id);
+        if (error) throw error;
+        setDeals(prev => prev.map(d => d.id === deal.id ? { ...d, is_active: false } : d));
+        showToast(`"${deal.title}" paused.`);
+
+      } else if (type === 'resume') {
+        const { error } = await supabase.from('deals').update({ is_active: true }).eq('id', deal.id);
+        if (error) throw error;
+        setDeals(prev => prev.map(d => d.id === deal.id ? { ...d, is_active: true } : d));
+        showToast(`"${deal.title}" is live again.`);
+
+      } else if (type === 'delete') {
+        const { error } = await supabase.from('deals').delete().eq('id', deal.id);
+        if (error) throw error;
+        setDeals(prev => prev.filter(d => d.id !== deal.id));
+        showToast(`"${deal.title}" deleted.`);
+
+      } else if (type === 'duplicate') {
+        const newCode = `PMMY-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        const { data, error } = await supabase.from('deals').insert({
+          vendor_id:       vendorId,
+          title:           `${deal.title} (Copy)`,
+          description:     deal.description,
+          discount_type:   deal.discount_type,
+          discount_value:  deal.discount_value,
+          coupon_code:     newCode,
+          time_start_hour: deal.time_start_hour,
+          time_end_hour:   deal.time_end_hour,
+          source:          deal.source || 'manual',
+          is_active:       false,
+        }).select(DEALS_SELECT).single();
+        if (error) throw error;
+        setDeals(prev => [data as DealRow, ...prev]);
+        showToast(`"${deal.title}" duplicated as draft.`);
+      }
+    } catch (err) {
+      showToast(`Error: ${err instanceof Error ? err.message : 'Something went wrong'}`);
+    } finally {
+      setActing(false);
+      setModal(null);
+    }
+  };
+
+  const MODAL_CONFIG: Record<NonNullable<DBModalState>['type'], { title:string; body:(n:string)=>string; confirmLabel:string; confirmClass:string }> = {
+    delete:    { title:'Delete Deal',    body: n => `Permanently delete "${n}"? This cannot be undone.`, confirmLabel:'Delete',    confirmClass:'dash-btn-danger' },
+    pause:     { title:'Pause Deal',     body: n => `Pause "${n}"? It will stop showing to customers.`,  confirmLabel:'Pause',     confirmClass:'dash-btn-amber'  },
+    resume:    { title:'Resume Deal',    body: n => `Resume "${n}"? It will go live again.`,              confirmLabel:'Resume',    confirmClass:'dash-btn-teal'   },
+    duplicate: { title:'Duplicate Deal', body: n => `Duplicate "${n}" as a paused draft?`,               confirmLabel:'Duplicate', confirmClass:'dash-btn-teal'   },
+  };
+
+  const live    = deals.filter(d => getStatus(d) === 'Live').length;
+  const paused  = deals.filter(d => getStatus(d) === 'Paused').length;
+  const expired = deals.filter(d => getStatus(d) === 'Expired').length;
+
   return (
     <>
+      {toast && <div className="dash-toast">{toast}</div>}
+      {modal && (
+        <ConfirmModal
+          title={MODAL_CONFIG[modal.type].title}
+          body={MODAL_CONFIG[modal.type].body(modal.deal.title)}
+          confirmLabel={acting ? 'Working…' : MODAL_CONFIG[modal.type].confirmLabel}
+          confirmClass={MODAL_CONFIG[modal.type].confirmClass}
+          onConfirm={confirmAction}
+          onCancel={() => { if (!acting) setModal(null); }}
+        />
+      )}
+
       <div className="dash-section-header">
         <div>
           <div className="dash-section-title">All Deals</div>
-          <div className="dash-section-meta">5 total · 3 active · 1 paused · 1 expired</div>
+          <div className="dash-section-meta">
+            {loading ? 'Loading…' : `${deals.length} total · ${live} active · ${paused} paused · ${expired} expired`}
+          </div>
         </div>
         <button className="dash-topbar-btn dash-btn-teal" onClick={() => go('new-deal')}>+ Create New Deal</button>
       </div>
+
+      {/* Search + filter */}
+      <div className="dash-search-bar">
+        <div className="dash-search-wrap">
+          <span className="dash-search-icon">🔍</span>
+          <input
+            className="dash-search-input"
+            type="text"
+            placeholder="Search deals…"
+            value={search}
+            onChange={e => { setSearch(e.target.value); setPage(1); }}
+          />
+        </div>
+        <select
+          className="dash-filter-select"
+          value={filter}
+          onChange={e => { setFilter(e.target.value as typeof filter); setPage(1); }}
+        >
+          <option value="all">All Statuses</option>
+          <option value="Live">Live</option>
+          <option value="Paused">Paused</option>
+          <option value="Expired">Expired</option>
+        </select>
+      </div>
+
       <div className="dash-table-wrap">
         <table className="dash-data-table">
           <thead>
             <tr>
-              <th>Deal Name</th><th>Category</th><th>Discount</th>
-              <th>Schedule</th><th>Views</th><th>Redeemed</th>
-              <th>Status</th><th>Actions</th>
+              <th>Deal Name</th><th>Discount</th><th>Schedule</th>
+              <th>Visits</th><th>Redeemed</th><th>Status</th><th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {ALL_DEALS.map(d => (
-              <tr key={d.name}>
-                <td className="dash-td-bold">{d.name}</td>
-                <td><span className="dash-pill dash-pill-teal">{d.cat}</span></td>
-                <td>{d.discount}</td>
-                <td>{d.schedule}</td>
-                <td>{d.views}</td>
-                <td>{d.redeemed}</td>
-                <td><span className={`dash-deal-status ${d.statusClass}`}>{d.status}</span></td>
-                <td>
-                  {d.actions.includes('edit')      && <button className="dash-action-btn dash-act-edit">Edit</button>}
-                  {d.actions.includes('pause')     && <button className="dash-action-btn dash-act-pause">Pause</button>}
-                  {d.actions.includes('resume')    && <button className="dash-action-btn dash-act-view">Resume</button>}
-                  {d.actions.includes('duplicate') && <button className="dash-action-btn dash-act-view">Duplicate</button>}
-                  {d.actions.includes('delete')    && <button className="dash-action-btn dash-act-delete">Delete</button>}
-                </td>
-              </tr>
-            ))}
+            {loading && (
+              <tr><td colSpan={7} style={{ padding:'32px', textAlign:'center', color:'var(--muted)' }}>Loading deals…</td></tr>
+            )}
+            {!loading && paginated.length === 0 && (
+              <tr><td colSpan={7} style={{ padding:'32px', textAlign:'center', color:'var(--muted)' }}>
+                {deals.length === 0 ? 'No deals yet.' : 'No deals match your search.'}
+              </td></tr>
+            )}
+            {!loading && paginated.map(d => {
+              const status = getStatus(d);
+              return (
+                <tr key={d.id}>
+                  <td className="dash-td-bold">
+                    {d.title}
+                    {d.coupon_code && <div style={{ fontSize:'0.7rem', color:'var(--muted)', marginTop:2 }}>#{d.coupon_code}</div>}
+                  </td>
+                  <td>{fmtDiscount(d)}</td>
+                  <td>{fmtSchedule(d)}</td>
+                  <td>{fmt(d.views || 0)}</td>
+                  <td>{fmt(d.redemptions || 0)}</td>
+                  <td><span className={`dash-deal-status ${STATUS_CLASS[status]}`}>{status}</span></td>
+                  <td className="dash-action-cell">
+                    <button className="dash-action-btn dash-act-edit" onClick={() => go('new-deal')}>Edit</button>
+                    {status === 'Live' && (
+                      <button className="dash-action-btn dash-act-pause" onClick={() => setModal({ type:'pause', deal:d })}>Pause</button>
+                    )}
+                    {status === 'Paused' && (
+                      <button className="dash-action-btn dash-act-view" onClick={() => setModal({ type:'resume', deal:d })}>Resume</button>
+                    )}
+                    <button className="dash-action-btn dash-act-view" onClick={() => setModal({ type:'duplicate', deal:d })}>Duplicate</button>
+                    <button className="dash-action-btn dash-act-delete" onClick={() => setModal({ type:'delete', deal:d })}>Delete</button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+
+      {totalPages > 1 && (
+        <div className="dash-pagination">
+          <button className="dash-page-btn" disabled={page === 1} onClick={() => setPage(p => p - 1)}>← Prev</button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map(n => (
+            <button key={n} className={`dash-page-btn${page === n ? ' active' : ''}`} onClick={() => setPage(n)}>{n}</button>
+          ))}
+          <button className="dash-page-btn" disabled={page === totalPages} onClick={() => setPage(p => p + 1)}>Next →</button>
+        </div>
+      )}
     </>
   );
 }
 
+// ─── Create Deal ────────────────────────────────────────────────
 function CreateDeal() {
   const [headline, setHeadline] = useState('$5 Lunch Special — Any Slice + Drink');
   const [discount, setDiscount] = useState('$5 OFF');
-  const [style, setStyle] = useState('Bold');
+  const [style, setStyle]       = useState('Bold');
   const code = 'PMMY-JP8K2R';
 
   return (
     <div className="dash-generator-wrap">
-      {/* Left: Form */}
       <div>
         <div className="dash-card dash-mb">
           <div className="dash-card-title">✨ AI Coupon Generator</div>
           <div className="dash-card-sub">Fill in your deal details — AI generates the coupon automatically</div>
-
           <div className="dash-form-group">
             <label className="dash-form-label">Deal Headline <span>(what&apos;s the offer?)</span></label>
             <input className="dash-form-input" type="text" value={headline} onChange={e => setHeadline(e.target.value)} />
@@ -325,7 +686,7 @@ function CreateDeal() {
             <label className="dash-form-label">Additional Details <span>(optional)</span></label>
             <textarea className="dash-form-textarea" placeholder="e.g. Valid Mon–Fri. Dine-in only." defaultValue="Valid Mon–Fri. Dine-in and takeout." />
           </div>
-          <div className="dash-form-group" style={{ marginBottom: 0 }}>
+          <div className="dash-form-group" style={{ marginBottom:0 }}>
             <label className="dash-form-label">Coupon Style</label>
             <div className="dash-style-pills">
               {['Bold','Minimal','Playful'].map(s => (
@@ -334,40 +695,29 @@ function CreateDeal() {
             </div>
           </div>
         </div>
-
         <div className="dash-card">
           <div className="dash-card-title">⏰ Time-of-Day Schedule</div>
           <div className="dash-card-sub">Set when this deal auto-activates (Premium feature)</div>
           <div className="dash-time-grid">
-            <div className="dash-form-group" style={{ marginBottom: 0 }}>
+            <div className="dash-form-group" style={{ marginBottom:0 }}>
               <label className="dash-form-label">Start Time</label>
-              <select className="dash-form-select">
-                <option>Always On</option><option>6:00 AM</option><option>8:00 AM</option>
-                <option selected>11:00 AM</option><option>12:00 PM</option><option>3:00 PM</option>
-              </select>
+              <select className="dash-form-select"><option>Always On</option><option>6:00 AM</option><option>11:00 AM</option><option>3:00 PM</option></select>
             </div>
-            <div className="dash-form-group" style={{ marginBottom: 0 }}>
+            <div className="dash-form-group" style={{ marginBottom:0 }}>
               <label className="dash-form-label">End Time</label>
-              <select className="dash-form-select">
-                <option>Always On</option><option>11:00 AM</option>
-                <option selected>3:00 PM</option><option>5:00 PM</option><option>8:00 PM</option>
-              </select>
+              <select className="dash-form-select"><option>Always On</option><option>3:00 PM</option><option>5:00 PM</option><option>8:00 PM</option></select>
             </div>
           </div>
           <div className="dash-time-preset">
-            <span className="dash-pill dash-pill-teal" style={{ cursor: 'pointer' }}>🌅 Breakfast</span>
-            <span className="dash-pill dash-pill-navy" style={{ cursor: 'pointer' }}>☀️ Lunch</span>
-            <span className="dash-pill dash-pill-navy" style={{ cursor: 'pointer' }}>💤 Slow Hours</span>
-            <span className="dash-pill dash-pill-navy" style={{ cursor: 'pointer' }}>🌙 Dinner</span>
+            {['🌅 Breakfast','☀️ Lunch','💤 Slow Hours','🌙 Dinner'].map(p => (
+              <span key={p} className="dash-pill dash-pill-navy" style={{ cursor:'pointer' }}>{p}</span>
+            ))}
           </div>
         </div>
       </div>
-
-      {/* Right: Preview */}
       <div>
         <div className="dash-preview-card">
           <div className="dash-preview-label">⚡ Live Preview</div>
-
           <div className="dash-cp-card">
             <div className="dash-cp-category">🍽️ Restaurant · Joe&apos;s Pizza</div>
             <div className="dash-cp-biz">Joe&apos;s Pizza</div>
@@ -377,17 +727,15 @@ function CreateDeal() {
             <div className="dash-cp-footer">
               <div className="dash-cp-expires">Expires: Jul 31, 2026 · 11am–3pm</div>
               <div className="dash-cp-qr">
-                {[1,1,0,1,1, 1,0,1,0,1, 0,1,0,1,0, 1,0,1,0,1, 1,1,0,1,1].map((b,i) => (
+                {[1,1,0,1,1,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,1,1,0,1,1].map((b,i) => (
                   <div key={i} className={`dash-qr-dot${b ? '' : ' w'}`} />
                 ))}
               </div>
             </div>
           </div>
-
           <div className="dash-code-label">Generated code:</div>
           <div className="dash-code-preview">{code}</div>
           <div className="dash-gen-features">✓ Unique QR code  ·  ✓ One-time use  ·  ✓ Time-locked</div>
-
           <div className="dash-gen-actions">
             <button className="dash-gen-btn dash-gen-primary">⚡ Regenerate</button>
             <button className="dash-gen-btn dash-gen-secondary">💾 Save Draft</button>
@@ -399,54 +747,49 @@ function CreateDeal() {
   );
 }
 
+// ─── Analytics ──────────────────────────────────────────────────
 function Analytics() {
+  const [range, setRange] = useState('30d');
+  const ranges = [{ id:'7d', label:'7 Days' },{ id:'30d', label:'30 Days' },{ id:'90d', label:'90 Days' },{ id:'all', label:'All Time' }];
+
   return (
     <>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
-        <button className="dash-topbar-btn dash-btn-teal">Last 30 Days</button>
-        <button className="dash-topbar-btn dash-btn-ghost">7 Days</button>
-        <button className="dash-topbar-btn dash-btn-ghost">90 Days</button>
-        <button className="dash-topbar-btn dash-btn-ghost">All Time</button>
+      <div style={{ display:'flex', gap:'8px', marginBottom:'20px' }}>
+        {ranges.map(r => (
+          <button key={r.id} className={`dash-topbar-btn ${range === r.id ? 'dash-btn-teal' : 'dash-btn-ghost'}`} onClick={() => setRange(r.id)}>{r.label}</button>
+        ))}
       </div>
-
       <div className="dash-metric-row">
-        {[['2,841','Total Views','↑ 18% vs last period'],['184','Total Redemptions','↑ 31% vs last period'],['6.5%','Redemption Rate','↑ 0.8pp vs last period']].map(([v,l,d]) => (
+        {[['2,841','Total Visits','↑ 18% vs last period'],['184','Coupons Redeemed','↑ 31% vs last period'],['6.5%','Redemption Rate','↑ 0.8pp vs last period']].map(([v,l,d]) => (
           <div key={l} className="dash-metric-mini">
             <div className="dash-metric-val">{v}</div>
             <div className="dash-metric-label">{l}</div>
-            <span className="dash-stat-delta dash-delta-up" style={{ display: 'inline-block', marginTop: '6px' }}>{d}</span>
+            <span className="dash-stat-delta dash-delta-up" style={{ display:'inline-block', marginTop:'6px' }}>{d}</span>
           </div>
         ))}
       </div>
-
       <div className="dash-card dash-mb">
         <div className="dash-card-header">
           <div>
-            <div className="dash-card-title">📈 Views &amp; Redemptions Over Time</div>
-            <div className="dash-card-sub">Daily breakdown for the last 30 days</div>
-          </div>
-          <div style={{ display: 'flex', gap: '12px', fontSize: '0.73rem', alignItems: 'center' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--muted)' }}>
-              <span style={{ width: '10px', height: '10px', background: 'var(--teal)', borderRadius: '2px', display: 'inline-block' }} />Views
-            </span>
+            <div className="dash-card-title">📈 Visits &amp; Redemptions Over Time</div>
+            <div className="dash-card-sub">Daily breakdown</div>
           </div>
         </div>
         <div className="dash-big-chart">
           {BIG_BARS.map((h, i) => (
-            <div key={i} className="dash-big-bar" style={{ height: `${h}%`, background: 'var(--teal)', opacity: h < 70 ? 0.65 : 1 }} />
+            <div key={i} className="dash-big-bar" style={{ height:`${h}%`, background:'var(--teal)', opacity: h < 70 ? 0.65 : 1 }} />
           ))}
         </div>
         <div className="dash-big-bar-labels">
           {BIG_LABELS.map(l => <div key={l} className="dash-big-bar-label">{l}</div>)}
         </div>
       </div>
-
       <div className="dash-two-col">
         <div className="dash-card">
-          <div className="dash-card-title" style={{ marginBottom: '4px' }}>🏆 Top Deals by Performance</div>
+          <div className="dash-card-title" style={{ marginBottom:'4px' }}>🏆 Top Deals by Performance</div>
           <div className="dash-card-sub">Ranked by redemption rate</div>
-          <table className="dash-data-table" style={{ marginTop: '8px' }}>
-            <thead><tr><th>Deal</th><th>Views</th><th>Redeemed</th><th>Rate</th></tr></thead>
+          <table className="dash-data-table" style={{ marginTop:'8px' }}>
+            <thead><tr><th>Deal</th><th>Visits</th><th>Redeemed</th><th>Rate</th></tr></thead>
             <tbody>
               {[['Lunch Special','1,204','98','8.1%'],['Happy Hour 2-for-1','867','54','6.2%'],['Family Bundle','770','32','4.2%']].map(([d,v,r,rate]) => (
                 <tr key={d}><td className="dash-td-bold">{d}</td><td>{v}</td><td>{r}</td><td><span className="dash-stat-delta dash-delta-up">{rate}</span></td></tr>
@@ -454,13 +797,12 @@ function Analytics() {
             </tbody>
           </table>
         </div>
-
         <div className="dash-card">
-          <div className="dash-card-title" style={{ marginBottom: '4px' }}>⏱ Redemptions by Hour</div>
-          <div className="dash-card-sub">Peak redemption times today</div>
-          <div className="dash-bar-chart" style={{ height: '80px', marginTop: '12px' }}>
+          <div className="dash-card-title" style={{ marginBottom:'4px' }}>⏱ Redemptions by Hour</div>
+          <div className="dash-card-sub">Peak times today</div>
+          <div className="dash-bar-chart" style={{ height:'80px', marginTop:'12px' }}>
             {HOUR_BARS.map((h, i) => (
-              <div key={i} className={`dash-bar${h > 60 ? ' hi' : ''}`} style={{ height: `${h}%` }} />
+              <div key={i} className={`dash-bar${h > 60 ? ' hi' : ''}`} style={{ height:`${h}%` }} />
             ))}
           </div>
           <div className="dash-bar-labels">
@@ -472,16 +814,17 @@ function Analytics() {
   );
 }
 
+// ─── Integrations ───────────────────────────────────────────────
 function Integrations() {
   const cards = [
-    { logo: '🛍️', logoClass: 'dash-int-logo-etsy',    title: 'Etsy',               statusClass: 'dash-int-connected',    status: '● Connected',
-      syncs: [['Shop Name','JoesPizzaShop'],['Last Sync','Today, 6:00 AM'],['Listings Synced','24 products']], details: 'PMMY automatically surfaces your featured Etsy listings as deals and generates clearance coupons for low-stock items.', btnClass: 'dash-int-btn-manage', btnLabel: '⚙️ Manage Connection' },
-    { logo: '🛒', logoClass: 'dash-int-logo-shopify', title: 'Shopify',             statusClass: 'dash-int-disconnected', status: '○ Not Connected',
-      syncs: [], details: 'Connect your Shopify store to automatically generate clearance coupons when inventory drops below your threshold.', btnClass: 'dash-int-btn-connect', btnLabel: '🔗 Connect Shopify' },
-    { logo: '💳', logoClass: 'dash-int-logo-stripe',  title: 'Stripe Billing',      statusClass: 'dash-int-connected',    status: '● Active — Premium Plan',
-      syncs: [['Current Plan','Premium ($20/mo)'],['Next Billing','April 8, 2026'],['Payment Method','Visa ···· 4242']], details: 'Manage your subscription, update payment method, or download past invoices.', btnClass: 'dash-int-btn-manage', btnLabel: '📄 Open Billing Portal' },
-    { logo: '🔔', logoClass: 'dash-int-logo-push',    title: 'Push Notifications',  statusClass: 'dash-int-connected',    status: '● Active — 847 nearby users',
-      syncs: [['Radius','5 miles'],['Subscribers in Range','847 users'],['Open Rate','24.3%']], details: 'When a time-of-day deal activates, PMMY automatically sends a push notification to nearby users.', btnClass: 'dash-int-btn-manage', btnLabel: '⚙️ Manage Settings' },
+    { logo:'🛍️', logoClass:'dash-int-logo-etsy',    title:'Etsy',              statusClass:'dash-int-connected',    status:'● Connected',
+      syncs:[['Shop Name','JoesPizzaShop'],['Last Sync','Today, 6:00 AM'],['Listings Synced','24 products']], details:'PMMY automatically surfaces your featured Etsy listings as deals and generates clearance coupons for low-stock items.', btnClass:'dash-int-btn-manage', btnLabel:'⚙️ Manage Connection' },
+    { logo:'🛒', logoClass:'dash-int-logo-shopify', title:'Shopify',            statusClass:'dash-int-disconnected', status:'○ Not Connected',
+      syncs:[], details:'Connect your Shopify store to automatically generate clearance coupons when inventory drops below your threshold.', btnClass:'dash-int-btn-connect', btnLabel:'🔗 Connect Shopify' },
+    { logo:'💳', logoClass:'dash-int-logo-stripe',  title:'Stripe Billing',     statusClass:'dash-int-connected',    status:'● Active — Premium Plan',
+      syncs:[['Current Plan','Premium ($20/mo)'],['Next Billing','April 8, 2026'],['Payment Method','Visa ···· 4242']], details:'Manage your subscription, update payment method, or download past invoices.', btnClass:'dash-int-btn-manage', btnLabel:'📄 Open Billing Portal' },
+    { logo:'🔔', logoClass:'dash-int-logo-push',    title:'Push Notifications', statusClass:'dash-int-connected',    status:'● Active — 847 nearby users',
+      syncs:[['Radius','5 miles'],['Subscribers in Range','847 users'],['Open Rate','24.3%']], details:'When a time-of-day deal activates, PMMY sends a push notification to nearby users.', btnClass:'dash-int-btn-manage', btnLabel:'⚙️ Manage Settings' },
   ];
 
   return (
@@ -509,108 +852,606 @@ function Integrations() {
   );
 }
 
-function Billing() {
-  const tiers = [
-    { name: 'Free',    price: '$0',  mo: '/mo', current: false, features: ['1 deal post/month','Basic AI coupon','Standard placement'] },
-    { name: 'Basic',   price: '$10', mo: '/mo', current: false, features: ['1 product ad','3 AI coupons/month','Priority placement'] },
-    { name: 'Premium', price: '$20', mo: '/mo', current: true,  features: ['Unlimited deals','Time-of-day automation','Featured placement','Full analytics','Etsy/Shopify sync'] },
+// ─── Billing ────────────────────────────────────────────────────
+interface InvoiceRow { id: string; date: string; description: string; amount: string; status: string | null; pdf: string | null; hosted_url: string | null; }
+interface PaymentMethod { brand: string; last4: string; }
+
+function Billing({ plan }: { plan: Plan }) {
+  const [checkoutLoading, setCheckoutLoading] = useState<Plan | null>(null);
+  const [portalLoading,   setPortalLoading]   = useState(false);
+  const [invoices,        setInvoices]        = useState<InvoiceRow[]>([]);
+  const [paymentMethod,   setPaymentMethod]   = useState<PaymentMethod | null>(null);
+  const [invoicesLoading, setInvoicesLoading] = useState(true);
+  const [toast,           setToast]           = useState('');
+
+  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 4000); };
+
+  // Load invoices + payment method on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/stripe/invoices');
+        if (res.ok) {
+          const data = await res.json();
+          setInvoices(data.invoices || []);
+          setPaymentMethod(data.paymentMethod || null);
+        }
+      } catch { /* no billing account yet */ }
+      finally { setInvoicesLoading(false); }
+    })();
+  }, []);
+
+  // Handle plan upgrade (redirects to Stripe Checkout)
+  const handleUpgrade = async (newPlan: Plan) => {
+    if (newPlan === 'free' || newPlan === plan) return;
+    setCheckoutLoading(newPlan);
+    try {
+      const res = await fetch('/api/stripe/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: newPlan }),
+      });
+      const data = await res.json();
+      if (!res.ok) { showToast(data.error || 'Checkout failed'); return; }
+      window.location.href = data.url;
+    } catch {
+      showToast('Failed to start checkout. Please try again.');
+    } finally {
+      setCheckoutLoading(null);
+    }
+  };
+
+  // Handle downgrade / manage via Stripe Customer Portal
+  const handlePortal = async () => {
+    setPortalLoading(true);
+    try {
+      const res = await fetch('/api/stripe/portal', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) { showToast(data.error || 'Could not open billing portal'); return; }
+      window.location.href = data.url;
+    } catch {
+      showToast('Failed to open billing portal. Please try again.');
+    } finally {
+      setPortalLoading(false);
+    }
+  };
+
+  const tiers: { name: string; id: Plan; price: string; mo: string; features: string[] }[] = [
+    { name:'Free',    id:'free',    price:'$0',  mo:'/mo', features:['1 deal post/month','Basic AI coupon','Standard placement'] },
+    { name:'Basic',   id:'basic',   price:'$10', mo:'/mo', features:['Up to 5 deals/month','3 AI coupons/month','Priority placement','Basic analytics'] },
+    { name:'Premium', id:'premium', price:'$20', mo:'/mo', features:['Unlimited deals','Time-of-day automation','Featured placement','Full analytics','Etsy/Shopify sync'] },
   ];
+
+  const PLAN_ORDER: Plan[] = ['free', 'basic', 'premium'];
+
+  const pmLabel = paymentMethod
+    ? `${paymentMethod.brand.charAt(0).toUpperCase() + paymentMethod.brand.slice(1)} ···· ${paymentMethod.last4}`
+    : null;
 
   return (
     <>
+      {toast && <div className="dash-toast">{toast}</div>}
+
       <div className="dash-tier-grid">
-        {tiers.map(t => (
-          <div key={t.name} className={`dash-tier-card${t.current ? ' current' : ''}`}>
-            <div className={`dash-tier-tag${t.current ? ' dash-tier-tag-teal' : ''}`}>{t.name}</div>
-            <div className="dash-tier-price">{t.price}<span>{t.mo}</span></div>
-            <div className="dash-tier-features">
-              {t.features.map(f => <div key={f} className="dash-feat-yes">✓ {f}</div>)}
+        {tiers.map(t => {
+          const isCurrent = plan === t.id;
+          const isUpgrade = PLAN_ORDER.indexOf(t.id) > PLAN_ORDER.indexOf(plan);
+          const isLoading = checkoutLoading === t.id;
+          return (
+            <div key={t.name} className={`dash-tier-card${isCurrent ? ' current' : ''}`}>
+              {isCurrent && <div className="dash-tier-current-badge">✓ Current Plan</div>}
+              <div className={`dash-tier-tag${isCurrent ? ' dash-tier-tag-teal' : ''}`}>{t.name}</div>
+              <div className="dash-tier-price">{t.price}<span>{t.mo}</span></div>
+              <div className="dash-tier-features">
+                {t.features.map(f => <div key={f} className="dash-feat-yes">✓ {f}</div>)}
+              </div>
+              {isCurrent && plan !== 'free' && (
+                <button
+                  className="dash-tier-btn dash-btn-ghost"
+                  onClick={handlePortal}
+                  disabled={portalLoading}
+                >
+                  {portalLoading ? 'Opening portal…' : '⚙️ Manage / Cancel'}
+                </button>
+              )}
+              {!isCurrent && isUpgrade && (
+                <button
+                  className="dash-tier-btn dash-btn-teal"
+                  onClick={() => handleUpgrade(t.id)}
+                  disabled={isLoading || !!checkoutLoading}
+                >
+                  {isLoading ? 'Redirecting to Stripe…' : `↑ Upgrade to ${t.name}`}
+                </button>
+              )}
+              {!isCurrent && !isUpgrade && t.id !== 'free' && (
+                <button
+                  className="dash-tier-btn dash-btn-ghost"
+                  onClick={handlePortal}
+                  disabled={portalLoading}
+                >
+                  {portalLoading ? 'Opening portal…' : `↓ Downgrade to ${t.name}`}
+                </button>
+              )}
             </div>
-            {t.current && <div className="dash-current-badge">Current Plan</div>}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="dash-card">
-        <div className="dash-card-title" style={{ marginBottom: '12px' }}>📄 Billing History</div>
-        <table className="dash-data-table">
-          <thead><tr><th>Date</th><th>Description</th><th>Amount</th><th>Status</th></tr></thead>
-          <tbody>
-            {[['Apr 1, 2026','Premium Plan — April','$20.00','Paid'],['Mar 1, 2026','Premium Plan — March','$20.00','Paid'],['Feb 1, 2026','Premium Plan — February','$20.00','Paid']].map(([d,desc,amt,s]) => (
-              <tr key={d}><td>{d}</td><td>{desc}</td><td className="dash-td-bold">{amt}</td><td><span className="dash-stat-delta dash-delta-up">{s}</span></td></tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="dash-card-header">
+          <div className="dash-card-title">📄 Billing History</div>
+          {pmLabel && <span className="dash-pill dash-pill-teal">{pmLabel}</span>}
+        </div>
+        {invoicesLoading ? (
+          <div className="dash-skeleton" style={{ height:60, borderRadius:6, marginTop:8 }} />
+        ) : invoices.length === 0 ? (
+          <div style={{ color:'var(--muted)', fontSize:'0.82rem', padding:'16px 0' }}>No invoices yet. Subscribe to a plan to see billing history here.</div>
+        ) : (
+          <table className="dash-data-table">
+            <thead><tr><th>Date</th><th>Description</th><th>Amount</th><th>Status</th><th>Invoice</th></tr></thead>
+            <tbody>
+              {invoices.map(inv => (
+                <tr key={inv.id}>
+                  <td>{inv.date}</td>
+                  <td>{inv.description}</td>
+                  <td className="dash-td-bold">{inv.amount}</td>
+                  <td><span className="dash-stat-delta dash-delta-up">Paid</span></td>
+                  <td>
+                    {inv.pdf
+                      ? <a className="dash-action-btn dash-act-view" href={inv.pdf} target="_blank" rel="noopener noreferrer">↓ PDF</a>
+                      : inv.hosted_url
+                        ? <a className="dash-action-btn dash-act-view" href={inv.hosted_url} target="_blank" rel="noopener noreferrer">View</a>
+                        : <span style={{ color:'var(--muted)', fontSize:'0.75rem' }}>—</span>
+                    }
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </>
   );
 }
 
-function Profile() {
+// ─── Profile ────────────────────────────────────────────────────
+interface VendorProfile {
+  business_name: string;
+  category: string;
+  zip_code: string;
+  phone: string;
+  website: string;
+  description: string;
+  logo_url: string | null;
+  notif_email_redemptions: boolean;
+  notif_email_weekly: boolean;
+  notif_push_nearby: boolean;
+  notif_sms_alerts: boolean;
+}
+
+const PROFILE_SELECT = 'business_name, category, zip_code, phone, website, description, logo_url, notif_email_redemptions, notif_email_weekly, notif_push_nearby, notif_sms_alerts';
+
+function Profile({ vendorId, plan }: { vendorId: string | null; plan: Plan }) {
+  const [loading,   setLoading]   = useState(true);
+  const [saving,    setSaving]    = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [toast,     setToast]     = useState('');
+  const [email,     setEmail]     = useState('');
+  const [form,      setForm]      = useState<VendorProfile>({
+    business_name: '', category: 'restaurant', zip_code: '',
+    phone: '', website: '', description: '',
+    logo_url: null,
+    notif_email_redemptions: true, notif_email_weekly: true,
+    notif_push_nearby: true, notif_sms_alerts: false,
+  });
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const sb = () => createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  );
+
+  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3500); };
+
+  // Load vendor data from DB
+  useEffect(() => {
+    if (!vendorId) return;
+    (async () => {
+      const supabase = sb();
+      const [{ data: { session } }, { data: vendor }] = await Promise.all([
+        supabase.auth.getSession(),
+        supabase.from('vendors').select(PROFILE_SELECT).eq('id', vendorId).single(),
+      ]);
+      if (session?.user?.email) setEmail(session.user.email);
+      if (vendor) {
+        setForm({
+          business_name:             vendor.business_name            || '',
+          category:                  vendor.category                 || 'restaurant',
+          zip_code:                  vendor.zip_code                 || '',
+          phone:                     vendor.phone                    || '',
+          website:                   vendor.website                  || '',
+          description:               vendor.description              || '',
+          logo_url:                  vendor.logo_url                 || null,
+          notif_email_redemptions:   vendor.notif_email_redemptions  ?? true,
+          notif_email_weekly:        vendor.notif_email_weekly       ?? true,
+          notif_push_nearby:         vendor.notif_push_nearby        ?? true,
+          notif_sms_alerts:          vendor.notif_sms_alerts         ?? false,
+        });
+      }
+      setLoading(false);
+    })();
+  }, [vendorId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const set = (key: keyof VendorProfile, val: string | boolean | null) =>
+    setForm(prev => ({ ...prev, [key]: val }));
+
+  // Save business info to DB
+  const handleSave = async () => {
+    if (!vendorId || saving) return;
+    setSaving(true);
+    try {
+      const { error } = await sb().from('vendors').update({
+        business_name: form.business_name,
+        category:      form.category,
+        zip_code:      form.zip_code,
+        phone:         form.phone      || null,
+        website:       form.website    || null,
+        description:   form.description || null,
+        logo_url:      form.logo_url,
+        notif_email_redemptions: form.notif_email_redemptions,
+        notif_email_weekly:      form.notif_email_weekly,
+        notif_push_nearby:       form.notif_push_nearby,
+        notif_sms_alerts:        form.notif_sms_alerts,
+      }).eq('id', vendorId);
+      if (error) throw error;
+      showToast('✓ Profile saved successfully');
+    } catch (err) {
+      showToast(`Error: ${err instanceof Error ? err.message : 'Save failed'}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Upload logo to Supabase Storage and save URL to vendors table
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !vendorId) return;
+    if (file.size > 2 * 1024 * 1024) { showToast('File too large — max 2MB'); return; }
+    setUploading(true);
+    try {
+      const supabase = sb();
+      const ext  = file.name.split('.').pop();
+      const path = `logos/${vendorId}.${ext}`;
+      const { error: uploadErr } = await supabase.storage
+        .from('vendor-assets')
+        .upload(path, file, { upsert: true });
+      if (uploadErr) throw uploadErr;
+      const { data: { publicUrl } } = supabase.storage.from('vendor-assets').getPublicUrl(path);
+      // Persist URL to DB immediately
+      await supabase.from('vendors').update({ logo_url: publicUrl }).eq('id', vendorId);
+      set('logo_url', publicUrl);
+      showToast('✓ Logo uploaded');
+    } catch (err) {
+      showToast(`Upload failed: ${err instanceof Error ? err.message : 'Check that vendor-assets bucket exists in Supabase Storage'}`);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const CATEGORY_LABELS: Record<string, string> = {
+    restaurant: '🍽️  Restaurant',
+    retail:     '🛍️  Retail',
+    service:    '🔧  Service',
+    grocery:    '🥦  Grocery',
+  };
+
+  if (loading) {
+    return (
+      <div className="dash-profile-grid">
+        <div className="dash-avatar-card">
+          <div className="dash-skeleton" style={{ width:80, height:80, borderRadius:'50%' }} />
+        </div>
+        <div>
+          <div className="dash-card dash-mb">
+            <div className="dash-skeleton" style={{ height:200, borderRadius:6 }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="dash-profile-grid">
+      {toast && <div className="dash-toast" style={{ position:'fixed', bottom:24, right:24, zIndex:9999 }}>{toast}</div>}
+
+      {/* Logo upload card */}
       <div className="dash-avatar-card">
-        <div className="dash-avatar-big">🍕</div>
-        <div className="dash-avatar-name">Joe&apos;s Pizza</div>
-        <div className="dash-avatar-cat">Restaurant</div>
-        <button className="dash-upload-btn">📷 Upload Logo</button>
+        <div className="dash-avatar-big">
+          {form.logo_url
+            ? <img src={form.logo_url} alt="Business logo" style={{ width:80, height:80, objectFit:'cover', borderRadius:'50%' }} />
+            : <span style={{ fontSize:'3rem' }}>🏪</span>
+          }
+        </div>
+        <div className="dash-avatar-name">{form.business_name || 'Your Business'}</div>
+        <div className="dash-avatar-cat">{CATEGORY_LABELS[form.category] || form.category} · {plan.charAt(0).toUpperCase() + plan.slice(1)}</div>
+        <input ref={fileRef} type="file" accept="image/*" style={{ display:'none' }} onChange={handleLogoUpload} />
+        <button className="dash-upload-btn" onClick={() => fileRef.current?.click()} disabled={uploading}>
+          {uploading ? 'Uploading…' : '📷 Upload Logo'}
+        </button>
+        {form.logo_url && <div style={{ fontSize:'0.72rem', color:'var(--teal-2)', marginTop:'6px' }}>✓ Logo saved</div>}
+        <div style={{ fontSize:'0.68rem', color:'var(--muted)', marginTop:'4px' }}>PNG or JPG, max 2MB</div>
+        <div style={{ marginTop:'16px', borderTop:'1px solid rgba(255,255,255,0.06)', paddingTop:'14px', width:'100%' }}>
+          <div style={{ fontSize:'0.7rem', color:'var(--muted)', marginBottom:'4px' }}>Account Email</div>
+          <div style={{ fontSize:'0.8rem', color:'var(--text-dim)', wordBreak:'break-all' }}>{email || '—'}</div>
+        </div>
       </div>
 
-      <div className="dash-card">
-        <div className="dash-card-title" style={{ marginBottom: '16px' }}>Business Information</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-          {[['Business Name','Joe\'s Pizza'],['Category','Restaurant'],['ZIP Code','21044'],['Phone','(410) 555-0123'],['Website','joespizza.com'],['Email','joe@joespizza.com']].map(([l, v]) => (
-            <div key={l} className="dash-form-group" style={{ marginBottom: 0 }}>
-              <label className="dash-form-label">{l}</label>
-              <input className="dash-form-input" type="text" defaultValue={v} />
+      <div>
+        {/* Business info form */}
+        <div className="dash-card dash-mb">
+          <div className="dash-card-title" style={{ marginBottom:'16px' }}>Business Information</div>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'14px' }}>
+            <div className="dash-form-group" style={{ marginBottom:0 }}>
+              <label className="dash-form-label">Business Name</label>
+              <input className="dash-form-input" type="text" value={form.business_name}
+                onChange={e => set('business_name', e.target.value)} />
+            </div>
+            <div className="dash-form-group" style={{ marginBottom:0 }}>
+              <label className="dash-form-label">Category</label>
+              <select className="dash-form-select" value={form.category}
+                onChange={e => set('category', e.target.value)}>
+                {Object.entries(CATEGORY_LABELS).map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </select>
+            </div>
+            <div className="dash-form-group" style={{ marginBottom:0 }}>
+              <label className="dash-form-label">ZIP Code</label>
+              <input className="dash-form-input" type="text" value={form.zip_code}
+                onChange={e => set('zip_code', e.target.value)} />
+            </div>
+            <div className="dash-form-group" style={{ marginBottom:0 }}>
+              <label className="dash-form-label">Phone</label>
+              <input className="dash-form-input" type="text" placeholder="(410) 555-0123"
+                value={form.phone} onChange={e => set('phone', e.target.value)} />
+            </div>
+            <div className="dash-form-group" style={{ marginBottom:0 }}>
+              <label className="dash-form-label">Website</label>
+              <input className="dash-form-input" type="text" placeholder="yourbusiness.com"
+                value={form.website} onChange={e => set('website', e.target.value)} />
+            </div>
+            <div className="dash-form-group" style={{ marginBottom:0 }}>
+              <label className="dash-form-label">Account Email</label>
+              <input className="dash-form-input" type="email" value={email} disabled
+                style={{ opacity:0.5, cursor:'not-allowed' }} />
+            </div>
+          </div>
+          <div className="dash-form-group" style={{ marginTop:'14px' }}>
+            <label className="dash-form-label">Business Description</label>
+            <textarea className="dash-form-textarea" placeholder="Tell customers about your business…"
+              value={form.description} onChange={e => set('description', e.target.value)} />
+          </div>
+          <div style={{ marginTop:'12px', display:'flex', alignItems:'center', gap:'12px' }}>
+            <button className="dash-topbar-btn dash-btn-teal" onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving…' : 'Save Changes'}
+            </button>
+          </div>
+        </div>
+
+        {/* Notification toggles */}
+        <div className="dash-card">
+          <div className="dash-card-title" style={{ marginBottom:'4px' }}>🔔 Notifications</div>
+          <div className="dash-card-sub" style={{ marginBottom:'16px' }}>Choose how you&apos;d like to be notified</div>
+          {([
+            { key:'notif_email_redemptions', label:'Email: Coupon Redemptions',    sub:'Get notified each time a coupon is redeemed' },
+            { key:'notif_email_weekly',      label:'Email: Weekly Performance',    sub:'Weekly summary of views and redemptions' },
+            { key:'notif_push_nearby',       label:'Push: Nearby Customer Alerts', sub:'Notify when customers are near your location' },
+            { key:'notif_sms_alerts',        label:'SMS: Critical Alerts',         sub:'Text messages for deal expiry reminders' },
+          ] as const).map(n => (
+            <div key={n.key} className="dash-notif-row">
+              <div>
+                <div className="dash-notif-label">{n.label}</div>
+                <div className="dash-notif-sub">{n.sub}</div>
+              </div>
+              <Toggle
+                on={form[n.key] as boolean}
+                onChange={v => set(n.key, v)}
+              />
             </div>
           ))}
-        </div>
-        <div className="dash-form-group" style={{ marginTop: '14px' }}>
-          <label className="dash-form-label">Business Description</label>
-          <textarea className="dash-form-textarea" defaultValue="Authentic New York-style pizza in Columbia, MD. Family-owned since 2008." />
-        </div>
-        <div style={{ marginTop: '8px' }}>
-          <button className="dash-topbar-btn dash-btn-teal">Save Changes</button>
+          <div style={{ marginTop:'16px' }}>
+            <button className="dash-topbar-btn dash-btn-teal" onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving…' : 'Save Preferences'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-// ─── Main page ─────────────────────────────────────────────────
+// ─── Main page ──────────────────────────────────────────────────
 export default function DashboardPage() {
-  const [activePage, setActivePage] = useState<Page>('overview');
+  const [activePage, setActivePage]   = useState<Page>('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(typeof window !== 'undefined' ? window.innerWidth > 900 : true);
+  const [plan, setPlan]               = useState<Plan>('free');
+  const [liveData, setLiveData]       = useState<OverviewLiveData>({
+    deals: [], weeklyBars: [], weeklyLabels: [], activity: [], loading: true,
+  });
+  const [vendorId, setVendorId]         = useState<string | null>(null);
+  const [businessName, setBusinessName] = useState('');
+  const [vendorLogoUrl, setVendorLogoUrl] = useState<string | null>(null);
+  // Tracks whether we arrived from a successful Stripe checkout — read once at mount,
+  // stored in a ref so it remains true even after we clear the URL params.
+  const billingSuccessPlan = useRef<Plan | null>(
+    typeof window !== 'undefined'
+      ? (() => {
+          const p = new URLSearchParams(window.location.search).get('plan');
+          const b = new URLSearchParams(window.location.search).get('billing');
+          return b === 'success' && (p === 'basic' || p === 'premium') ? p : null;
+        })()
+      : null
+  );
   const meta = PAGE_META[activePage];
+
+  const go = (p: Page) => { setActivePage(p); setSidebarOpen(false); };
+
+  // ── Handle Stripe redirect back ──────────────────────────────
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const billing = params.get('billing');
+    const planParam = params.get('plan') as Plan | null;
+
+    if (billing === 'success' && planParam && ['basic','premium'].includes(planParam)) {
+      setPlan(planParam);
+      setActivePage('billing');
+      // Update DB directly — webhook may be delayed or unavailable in dev
+      const supabase = createBrowserClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      );
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) {
+          supabase.from('vendors')
+            .update({ subscription_tier: planParam })
+            .eq('user_id', session.user.id)
+            .then(({ error }) => { if (error) console.error('[Billing] DB update failed:', error.message); });
+        }
+      });
+    } else if (billing === 'cancelled') {
+      setActivePage('billing');
+    }
+
+    // Clean up URL params regardless
+    if (billing) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('billing');
+      url.searchParams.delete('plan');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, []);
+
+  // ── Live data fetch + realtime ───────────────────────────────
+  useEffect(() => {
+    const supabase = createBrowserClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    );
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    const load = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { setLiveData(p => ({ ...p, loading: false })); return; }
+
+      const { data: vendor } = await supabase
+        .from('vendors').select('id, subscription_tier, business_name, logo_url').eq('user_id', session.user.id).maybeSingle();
+
+      if (!vendor) { setLiveData(p => ({ ...p, loading: false })); return; }
+      setVendorId(vendor.id);
+      if (vendor.business_name) setBusinessName(vendor.business_name);
+      if (vendor.logo_url)      setVendorLogoUrl(vendor.logo_url);
+      // If we just returned from a successful Stripe checkout, prefer that plan
+      // over whatever is in DB (DB update may be async / webhook-delayed)
+      if (billingSuccessPlan.current) {
+        setPlan(billingSuccessPlan.current);
+      } else if (vendor.subscription_tier) {
+        setPlan(vendor.subscription_tier as Plan);
+      }
+
+      const { data: dealsData } = await supabase
+        .from('deals')
+        .select(DEALS_SELECT)
+        .eq('vendor_id', vendor.id)
+        .order('created_at', { ascending: false });
+
+      const deals: DealRow[] = (dealsData || []) as DealRow[];
+      const dealIds = deals.map(d => d.id);
+
+      // Last 7 days labels
+      const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      const last7 = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(); d.setDate(d.getDate() - (6 - i));
+        return { key: d.toISOString().split('T')[0], label: DAYS[d.getDay()] };
+      });
+      const weeklyLabels = last7.map(d => d.label);
+
+      let weeklyBars: number[] = [0,0,0,0,0,0,0];
+      let activity: RedemptionRow[] = [];
+
+      if (dealIds.length > 0) {
+        const since = new Date(); since.setDate(since.getDate() - 6); since.setHours(0,0,0,0);
+
+        const { data: redemptions } = await supabase
+          .from('coupon_redemptions')
+          .select('id, deal_id, created_at, deals(title, coupon_code)')
+          .in('deal_id', dealIds)
+          .gte('created_at', since.toISOString())
+          .order('created_at', { ascending: false })
+          .limit(50);
+
+        const rows: RedemptionRow[] = (redemptions || []) as unknown as RedemptionRow[];
+        activity = rows.slice(0, 10);
+
+        const counts = last7.map(d => rows.filter(r => r.created_at?.startsWith(d.key)).length);
+        const max = Math.max(...counts, 1);
+        weeklyBars = counts.map(c => Math.round((c / max) * 100));
+
+        // Realtime subscription for activity feed
+        channel = supabase.channel('dashboard-redemptions')
+          .on('postgres_changes', { event:'INSERT', schema:'public', table:'coupon_redemptions' },
+            (payload) => {
+              const row = payload.new as { id:string; deal_id:string; created_at:string };
+              if (!dealIds.includes(row.deal_id)) return;
+              const deal = deals.find(d => d.id === row.deal_id);
+              const newItem: RedemptionRow = {
+                id: row.id, deal_id: row.deal_id, created_at: row.created_at,
+                deals: deal ? { title: deal.title, coupon_code: deal.coupon_code } : null,
+              };
+              setLiveData(prev => ({
+                ...prev,
+                activity: [newItem, ...prev.activity].slice(0, 10),
+              }));
+            }
+          ).subscribe();
+      }
+
+      setLiveData({ deals, weeklyBars, weeklyLabels, activity, loading: false });
+    };
+
+    load();
+    return () => { if (channel) supabase.removeChannel(channel); };
+  }, []);
 
   return (
     <div className="dash-layout">
-      <Sidebar active={activePage} go={setActivePage} />
+      <Sidebar active={activePage} go={go} open={sidebarOpen} onClose={() => setSidebarOpen(false)} plan={plan} businessName={businessName} logoUrl={vendorLogoUrl} />
 
       <div className="dash-main">
         <div className="dash-topbar">
-          <div>
-            <div className="dash-topbar-title">{meta.title}</div>
-            <div className="dash-topbar-sub">{meta.sub}</div>
+          <div style={{ display:'flex', alignItems:'center', gap:'12px' }}>
+            <button className="dash-hamburger" onClick={() => setSidebarOpen(o => !o)} aria-label="Toggle sidebar">
+              <span /><span /><span />
+            </button>
+            <div>
+              <div className="dash-topbar-title">{meta.title}</div>
+              <div className="dash-topbar-sub">{meta.sub}</div>
+            </div>
           </div>
           <div className="dash-topbar-right">
-            <div className="dash-notif-btn">
-              🔔<div className="dash-notif-dot" />
-            </div>
-            <button className="dash-topbar-btn dash-btn-teal" onClick={() => setActivePage('new-deal')}>
-              + New Deal
-            </button>
+            <div className="dash-notif-btn">🔔<div className="dash-notif-dot" /></div>
+            <button className="dash-topbar-btn dash-btn-teal" onClick={() => go('new-deal')}>+ New Deal</button>
           </div>
         </div>
 
         <div className="dash-content">
-          {activePage === 'overview'     && <Overview go={setActivePage} />}
-          {activePage === 'deals'        && <Deals go={setActivePage} />}
+          {activePage === 'overview'     && <Overview go={go} liveData={liveData} />}
+          {activePage === 'deals'        && <Deals go={go} vendorId={vendorId} />}
           {activePage === 'new-deal'     && <CreateDeal />}
           {activePage === 'analytics'    && <Analytics />}
           {activePage === 'integrations' && <Integrations />}
-          {activePage === 'billing'      && <Billing />}
-          {activePage === 'profile'      && <Profile />}
+          {activePage === 'billing'      && <Billing plan={plan} />}
+          {activePage === 'profile'      && <Profile vendorId={vendorId} plan={plan} />}
         </div>
       </div>
     </div>

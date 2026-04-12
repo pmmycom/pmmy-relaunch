@@ -734,7 +734,7 @@
 /* Sora + JetBrains Mono — scoped so landing-page fonts are unaffected */
 .dash-font-scope,
 .dash-font-scope * {
-  font-family: var(--font-dash, sans-serif) !important;
+  font-family: var(--font-dash, sans-serif), 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif !important;
 }
 .dash-font-scope code,
 .dash-font-scope .dash-cp-code,
@@ -767,7 +767,7 @@
 .dash-nav-item { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; cursor:pointer; transition:all 0.15s; margin-bottom:2px; font-size:0.82rem; font-weight:500; color:rgba(255,255,255,0.52); border:1px solid transparent; text-decoration:none; }
 .dash-nav-item:hover { background:rgba(255,255,255,0.06); color:rgba(255,255,255,0.88); }
 .dash-nav-item.active { background:rgba(13,148,136,0.2); color:var(--white); border-color:rgba(13,148,136,0.35); }
-.dash-nav-icon { font-size:0.95rem; width:18px; text-align:center; flex-shrink:0; }
+.dash-nav-icon { font-size:0.95rem; width:18px; text-align:center; flex-shrink:0; font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif !important; }
 .dash-nav-badge { margin-left:auto; background:#EF4444; color:var(--white); font-size:0.58rem; font-weight:700; padding:2px 6px; border-radius:20px; }
 .dash-nav-badge.green { background:#10B981; }
 .dash-sidebar-bottom { padding:12px; border-top:1px solid rgba(255,255,255,0.08); }
@@ -992,11 +992,95 @@
 .dash-upload-btn { width:100%; margin-top:14px; padding:8px; border-radius:8px; border:1.5px dashed var(--border); background:transparent; cursor:pointer; font-size:0.75rem; color:var(--muted); font-family:var(--font-dash, Sora, sans-serif); transition:all 0.15s; }
 .dash-upload-btn:hover { border-color:var(--teal); color:var(--teal); }
 
+/* ── MODAL ────────────────────────────────────────────── */
+.dash-modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; }
+.dash-modal { background:#0E2340; border:1px solid var(--border); border-radius:14px; padding:28px 32px; max-width:420px; width:100%; }
+.dash-modal-title { font-family:var(--font-dash,Sora,sans-serif); font-size:1.05rem; font-weight:700; color:var(--text); margin-bottom:10px; }
+.dash-modal-body  { font-size:0.85rem; color:var(--muted); line-height:1.6; margin-bottom:20px; }
+.dash-modal-actions { display:flex; gap:10px; justify-content:flex-end; }
+
+/* ── TOGGLE ───────────────────────────────────────────── */
+.dash-toggle { position:relative; width:44px; height:24px; border-radius:12px; background:rgba(255,255,255,0.1); border:1.5px solid var(--border); cursor:pointer; transition:background 0.2s, border-color 0.2s; flex-shrink:0; }
+.dash-toggle.on { background:var(--teal); border-color:var(--teal); }
+.dash-toggle-thumb { position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform 0.2s; }
+.dash-toggle.on .dash-toggle-thumb { transform:translateX(20px); }
+
+/* ── SEARCH BAR ───────────────────────────────────────── */
+.dash-search-bar { display:grid; grid-template-columns:1fr auto; gap:10px; margin-bottom:16px; align-items:center; }
+.dash-search-wrap { position:relative; min-width:0; }
+.dash-search-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:0.9rem; pointer-events:none; font-family:'Apple Color Emoji','Segoe UI Emoji',sans-serif !important; }
+.dash-search-input { width:100%; padding:9px 12px 9px 36px; background:rgba(255,255,255,0.05); border:1.5px solid var(--border); border-radius:8px; color:var(--text); font-size:0.85rem; font-family:var(--font-dash,Sora,sans-serif); transition:border-color 0.2s; box-sizing:border-box; }
+.dash-search-input:focus { outline:none; border-color:var(--teal); }
+.dash-search-input::placeholder { color:var(--muted); }
+.dash-filter-select { padding:9px 12px; background:rgba(255,255,255,0.05); border:1.5px solid var(--border); border-radius:8px; color:var(--text); font-size:0.83rem; font-family:var(--font-dash,Sora,sans-serif); cursor:pointer; white-space:nowrap; flex-shrink:0; }
+.dash-filter-select:focus { outline:none; border-color:var(--teal); }
+
+/* ── PAGINATION ───────────────────────────────────────── */
+.dash-pagination { display:flex; gap:6px; justify-content:center; margin-top:16px; }
+.dash-page-btn { padding:6px 12px; border-radius:6px; border:1.5px solid var(--border); background:transparent; color:var(--muted); font-size:0.78rem; font-family:var(--font-dash,Sora,sans-serif); cursor:pointer; transition:all 0.15s; }
+.dash-page-btn:hover:not(:disabled) { border-color:var(--teal); color:var(--teal); }
+.dash-page-btn.active { background:var(--teal); border-color:var(--teal); color:#fff; }
+.dash-page-btn:disabled { opacity:0.3; cursor:not-allowed; }
+
+/* ── HAMBURGER ────────────────────────────────────────── */
+.dash-hamburger { display:none !important; flex-direction:column; justify-content:center; gap:5px; padding:8px; background:rgba(255,255,255,0.06); border:1.5px solid var(--border); border-radius:8px; cursor:pointer; transition:background 0.15s; }
+.dash-hamburger:hover { background:rgba(255,255,255,0.1); }
+.dash-hamburger span { display:block; width:18px; height:2px; background:var(--text); border-radius:2px; }
+@media (max-width:900px) { .dash-hamburger { display:flex !important; } }
+
+/* ── SIDEBAR OVERLAY (mobile only) ───────────────────── */
+.dash-sidebar-overlay { display:none; }
+/* Desktop: sidebar is part of the layout flow */
+@media (min-width:901px) {
+  .dash-sidebar { display:flex !important; }
+  .dash-sidebar-overlay { display:none !important; }
+}
+/* Mobile: sidebar slides in as overlay */
+.dash-sidebar--open { display:flex !important; }
+
+/* ── TOAST ────────────────────────────────────────────── */
+.dash-toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#0D9488; color:#fff; padding:10px 20px; border-radius:8px; font-size:0.83rem; font-family:var(--font-dash,Sora,sans-serif); z-index:300; box-shadow:0 4px 20px rgba(0,0,0,0.4); animation:fadeInUp 0.2s ease; }
+@keyframes fadeInUp { from { opacity:0; transform:translateX(-50%) translateY(8px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
+
+/* ── SKELETON ─────────────────────────────────────────── */
+.dash-skeleton { background:linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.04) 75%); background-size:200% 100%; animation:shimmer 1.4s infinite; }
+@keyframes shimmer { 0% { background-position:200% 0; } 100% { background-position:-200% 0; } }
+.dash-stat-value.dash-skeleton { color:transparent; border-radius:4px; min-width:60px; display:inline-block; }
+
+/* ── LIVE DOT ─────────────────────────────────────────── */
+.dash-live-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#22c55e; animation:pulse 1.5s infinite; }
+@keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.5; transform:scale(1.3); } }
+
+/* ── BILLING TIER ENHANCEMENTS ────────────────────────── */
+.dash-tier-current-badge { position:absolute; top:-1px; right:14px; background:var(--teal); color:#fff; font-size:0.65rem; font-weight:700; padding:3px 8px; border-radius:0 0 6px 6px; }
+.dash-tier-card { position:relative; }
+.dash-tier-btn { width:100%; margin-top:14px; padding:9px; border-radius:8px; cursor:pointer; font-size:0.8rem; font-weight:600; font-family:var(--font-dash,Sora,sans-serif); transition:all 0.2s; }
+.dash-btn-danger { background:#ef4444; border:none; color:#fff; }
+.dash-btn-danger:hover { background:#dc2626; }
+.dash-btn-amber  { background:#f59e0b; border:none; color:#fff; }
+.dash-btn-amber:hover { background:#d97706; }
+
+/* ── NOTIFICATION ROWS ────────────────────────────────── */
+.dash-notif-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; border-bottom:1px solid var(--border); }
+.dash-notif-row:last-child { border-bottom:none; }
+.dash-notif-label { font-size:0.85rem; font-weight:600; color:var(--text); }
+.dash-notif-sub   { font-size:0.75rem; color:var(--muted); margin-top:2px; }
+
+/* ── LOCKED NAV ITEMS ─────────────────────────────────── */
+.dash-nav-item.locked { opacity:0.45; cursor:not-allowed; }
+.dash-nav-lock { margin-left:auto; font-size:0.7rem; }
+
+/* ── ACTION CELL ──────────────────────────────────────── */
+.dash-action-cell { white-space:nowrap; }
+
+/* ── MOBILE ───────────────────────────────────────────── */
 @media (max-width:900px) {
-  .dash-sidebar { display:none !important; }
+  .dash-sidebar { position:fixed; left:0; top:0; bottom:0; z-index:150; display:none; }
+  .dash-sidebar-overlay { display:block; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:140; }
   .dash-stats-grid { grid-template-columns:1fr 1fr !important; }
   .dash-col-7-5, .dash-two-col, .dash-generator-wrap, .dash-int-grid, .dash-profile-grid { grid-template-columns:1fr !important; }
   .dash-tier-grid { grid-template-columns:1fr !important; }
+  .dash-main { margin-left:0 !important; }
 }
 
 /* ── RESPONSIVE ───────────────────────────────────────── */
