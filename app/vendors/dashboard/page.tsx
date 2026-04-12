@@ -99,9 +99,10 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
 // ─── Sidebar ────────────────────────────────────────────────────
 const PLAN_ICON: Record<Plan, string> = { free: '✦', basic: '⭐', premium: '👑' };
 
-function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl }: {
+function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl, activeDeals, connectedIntegrations }: {
   active: Page; go: (p: Page) => void; open: boolean; onClose: () => void;
   plan: Plan; businessName: string; logoUrl: string | null;
+  activeDeals: number; connectedIntegrations: number;
 }) {
   const locked = (requiredPlan: Plan) => {
     const order: Plan[] = ['free','basic','premium'];
@@ -137,7 +138,7 @@ function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl }: {
           <div className="dash-nav-label">Main</div>
           {([
             { id:'overview',  icon:'📊', label:'Overview' },
-            { id:'deals',     icon:'🏷️', label:'My Deals', badge:'3', badgeClass:'green' },
+            { id:'deals',     icon:'🏷️', label:'My Deals', badge: activeDeals > 0 ? String(activeDeals) : null, badgeClass:'green' },
             { id:'new-deal',  icon:'✨', label:'Create Deal' },
             { id:'analytics', icon:'📈', label:'Analytics', req:'basic' as Plan },
           ] as const).map(item => {
@@ -152,7 +153,7 @@ function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl }: {
                 <span className="dash-nav-icon">{item.icon}</span>
                 {item.label}
                 {isLocked && <span className="dash-nav-lock">🔒</span>}
-                {'badge' in item && !isLocked && (
+                {'badge' in item && !isLocked && item.badge && (
                   <span className={`dash-nav-badge ${item.badgeClass}`}>{item.badge}</span>
                 )}
               </div>
@@ -168,7 +169,7 @@ function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl }: {
                 onClick={() => isLocked ? null : nav('integrations')}
               >
                 <span className="dash-nav-icon">🔗</span> Integrations
-                {isLocked ? <span className="dash-nav-lock">🔒</span> : <span className="dash-nav-badge">1</span>}
+                {isLocked ? <span className="dash-nav-lock">🔒</span> : connectedIntegrations > 0 ? <span className="dash-nav-badge">{connectedIntegrations}</span> : null}
               </div>
             );
           })()}
@@ -1279,8 +1280,9 @@ export default function DashboardPage() {
     deals: [], weeklyBars: [], weeklyLabels: [], activity: [], loading: true,
   });
   const [vendorId, setVendorId]         = useState<string | null>(null);
-  const [businessName, setBusinessName] = useState('');
-  const [vendorLogoUrl, setVendorLogoUrl] = useState<string | null>(null);
+  const [businessName, setBusinessName]           = useState('');
+  const [vendorLogoUrl, setVendorLogoUrl]         = useState<string | null>(null);
+  const [connectedIntegrations, setConnectedIntegrations] = useState(0);
   // Tracks whether we arrived from a successful Stripe checkout — read once at mount,
   // stored in a ref so it remains true even after we clear the URL params.
   const billingSuccessPlan = useRef<Plan | null>(
@@ -1345,12 +1347,15 @@ export default function DashboardPage() {
       if (!session) { setLiveData(p => ({ ...p, loading: false })); return; }
 
       const { data: vendor } = await supabase
-        .from('vendors').select('id, subscription_tier, business_name, logo_url').eq('user_id', session.user.id).maybeSingle();
+        .from('vendors').select('id, subscription_tier, business_name, logo_url, etsy_shop_id, shopify_domain, stripe_customer_id').eq('user_id', session.user.id).maybeSingle();
 
       if (!vendor) { setLiveData(p => ({ ...p, loading: false })); return; }
       setVendorId(vendor.id);
       if (vendor.business_name) setBusinessName(vendor.business_name);
       if (vendor.logo_url)      setVendorLogoUrl(vendor.logo_url);
+      setConnectedIntegrations(
+        [vendor.etsy_shop_id, vendor.shopify_domain, vendor.stripe_customer_id].filter(Boolean).length
+      );
       // If we just returned from a successful Stripe checkout, prefer that plan
       // over whatever is in DB (DB update may be async / webhook-delayed)
       if (billingSuccessPlan.current) {
@@ -1425,7 +1430,7 @@ export default function DashboardPage() {
 
   return (
     <div className="dash-layout">
-      <Sidebar active={activePage} go={go} open={sidebarOpen} onClose={() => setSidebarOpen(false)} plan={plan} businessName={businessName} logoUrl={vendorLogoUrl} />
+      <Sidebar active={activePage} go={go} open={sidebarOpen} onClose={() => setSidebarOpen(false)} plan={plan} businessName={businessName} logoUrl={vendorLogoUrl} activeDeals={liveData.deals.filter(d => d.is_active).length} connectedIntegrations={connectedIntegrations} />
 
       <div className="dash-main">
         <div className="dash-topbar">
