@@ -238,6 +238,7 @@ npm run lint      # Run linter
 ## Test Users
 chianboy10@gmail.com
 12345678
+87654321
 
 chianboy2009@gmail.com
 12345678
@@ -245,6 +246,10 @@ chianboy2009@gmail.com
 archiegcimafranca@gmail.com
 12345678
 87654321
+
+archieC_15@yahoo.com
+123456789
+
 
 Example Real USA Addresses (with coordinates):
 
@@ -272,6 +277,39 @@ VALUES (
   '02351',
   TRUE
 );
+
+
+# STRIPE
+# Stripe (get from https://dashboard.stripe.com/test/apikeys)
+STRIPE_SECRET_KEY=sk_test_51T1J2XPZIfg0E0Zk9M5IFu5M2uaDeeOyDIiomKBWpCvSoX5lucCuRtaT9YOw7wrQoOdwZi1Vs7Tb6E94WdG3Gc2400MW4132am
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_51T1J2XPZIfg0E0ZkBv0lsyuqZQEnb8DvWvHFOTYCaBNbRW7aVPFdvPQ9XaE2vVCwqosoLYVy3Bymc3QMiXJgYPaj00EWXYrSBt
+
+# Stripe Price IDs (get from https://dashboard.stripe.com/test/products)
+STRIPE_PRICE_BASIC=10
+STRIPE_PRICE_PREMIUM=20
+
+# Stripe Webhook Secret (get from https://dashboard.stripe.com/test/webhooks after creating endpoint)
+STRIPE_WEBHOOK_SECRET=whsec_REPLACE_ME
+
+# DEstination Name
+pmmy-relaunch
+
+# ENDPOINT URL
+https://pmmyrelaunch.vercel.app/api/stripe/webhook
+
+# SECRET
+whsec_Rv9fGen1ENcz5VO41tQkkIGav4t4kUNN
+
+
+
+# TEST STRIPE CARD
+Visa	4242424242424242	Any 3 digits	Any future date
+Visa (debit)	4000056655665556	Any 3 digits	Any future date
+Mastercard	5555555555554444	Any 3 digits	Any future date
+Mastercard (2-series)	2223003122003222	Any 3 digits	Any future date
+Mastercard (debit)	5200828282828210	Any 3 digits	Any future date
+Mastercard (prepaid)	5105105105105100	Any 3 digits	Any future date
+American Express	378282246310005	Any 4 digits	Any future date
 
 
 --- 
