@@ -596,8 +596,8 @@ function Deals({ go, vendorId }: { go: (p: Page) => void; vendorId: string | nul
         <table className="dash-data-table">
           <thead>
             <tr>
-              <th>Deal Name</th><th>Discount</th><th>Schedule</th>
-              <th>Visits</th><th>Redeemed</th><th>Status</th><th>Actions</th>
+              <th>Deal Name</th><th>Discount</th><th className="dash-col-hide-mobile">Schedule</th>
+              <th className="dash-col-hide-mobile">Visits</th><th>Redeemed</th><th>Status</th><th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -618,8 +618,8 @@ function Deals({ go, vendorId }: { go: (p: Page) => void; vendorId: string | nul
                     {d.coupon_code && <div style={{ fontSize:'0.7rem', color:'var(--muted)', marginTop:2 }}>#{d.coupon_code}</div>}
                   </td>
                   <td>{fmtDiscount(d)}</td>
-                  <td>{fmtSchedule(d)}</td>
-                  <td>{fmt(d.views || 0)}</td>
+                  <td className="dash-col-hide-mobile">{fmtSchedule(d)}</td>
+                  <td className="dash-col-hide-mobile">{fmt(d.views || 0)}</td>
                   <td>{fmt(d.redemptions || 0)}</td>
                   <td><span className={`dash-deal-status ${STATUS_CLASS[status]}`}>{status}</span></td>
                   <td className="dash-action-cell">
@@ -988,27 +988,29 @@ function Billing({ plan }: { plan: Plan }) {
         ) : invoices.length === 0 ? (
           <div style={{ color:'var(--muted)', fontSize:'0.82rem', padding:'16px 0' }}>No invoices yet. Subscribe to a plan to see billing history here.</div>
         ) : (
-          <table className="dash-data-table">
-            <thead><tr><th>Date</th><th>Description</th><th>Amount</th><th>Status</th><th>Invoice</th></tr></thead>
-            <tbody>
-              {invoices.map(inv => (
-                <tr key={inv.id}>
-                  <td>{inv.date}</td>
-                  <td>{inv.description}</td>
-                  <td className="dash-td-bold">{inv.amount}</td>
-                  <td><span className="dash-stat-delta dash-delta-up">Paid</span></td>
-                  <td>
-                    {inv.pdf
-                      ? <a className="dash-action-btn dash-act-view" href={inv.pdf} target="_blank" rel="noopener noreferrer">↓ PDF</a>
-                      : inv.hosted_url
-                        ? <a className="dash-action-btn dash-act-view" href={inv.hosted_url} target="_blank" rel="noopener noreferrer">View</a>
-                        : <span style={{ color:'var(--muted)', fontSize:'0.75rem' }}>—</span>
-                    }
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="dash-table-wrap" style={{ border:'none', borderRadius:0, marginTop:8 }}>
+            <table className="dash-data-table" style={{ minWidth:420 }}>
+              <thead><tr><th>Date</th><th>Description</th><th>Amount</th><th className="dash-col-hide-mobile">Status</th><th>Invoice</th></tr></thead>
+              <tbody>
+                {invoices.map(inv => (
+                  <tr key={inv.id}>
+                    <td style={{ whiteSpace:'nowrap' }}>{inv.date}</td>
+                    <td>{inv.description}</td>
+                    <td className="dash-td-bold" style={{ whiteSpace:'nowrap' }}>{inv.amount}</td>
+                    <td className="dash-col-hide-mobile"><span className="dash-stat-delta dash-delta-up">Paid</span></td>
+                    <td>
+                      {inv.pdf
+                        ? <a className="dash-action-btn dash-act-view" href={inv.pdf} target="_blank" rel="noopener noreferrer">↓ PDF</a>
+                        : inv.hosted_url
+                          ? <a className="dash-action-btn dash-act-view" href={inv.hosted_url} target="_blank" rel="noopener noreferrer">View</a>
+                          : <span style={{ color:'var(--muted)', fontSize:'0.75rem' }}>—</span>
+                      }
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </>
