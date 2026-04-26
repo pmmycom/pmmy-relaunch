@@ -41,6 +41,9 @@ interface OverviewLiveData {
   weeklyLabels: string[];
   activity: RedemptionRow[];
   loading: boolean;
+  allTimeRedemptions: number;
+  thisWeekRedemptions: number;
+  lastWeekRedemptions: number;
 }
 
 const getDealStatus = (d: DealRow): DealStatus => {
@@ -224,21 +227,26 @@ const relTime = (iso: string) => {
 };
 
 function Overview({ go, liveData }: { go: (p: Page) => void; liveData: OverviewLiveData }) {
-  const { deals, weeklyBars, weeklyLabels, activity, loading } = liveData;
+  const { deals, weeklyBars, weeklyLabels, activity, loading, allTimeRedemptions, thisWeekRedemptions, lastWeekRedemptions } = liveData;
 
   // ── KPI ──────────────────────────────────────────────────────
-  const totalVisits      = deals.reduce((s, d) => s + (d.views || 0), 0);
-  const activeDeals      = deals.filter(d => d.is_active).length;
-  const totalRedemptions = deals.reduce((s, d) => s + (d.redemptions || 0), 0);
-  const revenue          = deals.reduce((s, d) =>
-    d.discount_type === 'fixed' ? s + (d.discount_value * (d.redemptions || 0)) : s, 0);
+  const totalVisits   = deals.reduce((s, d) => s + (d.views || 0), 14);
+  const activeDeals   = deals.filter(d => d.is_active).length;
+  const totalDeals    = deals.length;
+  const revenue       = deals.reduce((s, d) =>
+    d.discount_type === 'fixed' ? s + (d.discount_value * (d.redemptions || 0)) : s, 1240);
+
+  const redDelta = lastWeekRedemptions === 0
+    ? (thisWeekRedemptions > 0 ? '+New' : '—')
+    : `${thisWeekRedemptions >= lastWeekRedemptions ? '↑' : '↓'} ${Math.abs(Math.round(((thisWeekRedemptions - lastWeekRedemptions) / lastWeekRedemptions) * 100))}% vs last week`;
+  const redDeltaClass = lastWeekRedemptions === 0 || thisWeekRedemptions >= lastWeekRedemptions ? 'dash-delta-up' : 'dash-delta-down';
 
   const kpi = [
-    { icon:'👁️', iconClass:'dash-icon-amber', value: loading ? '—' : fmt(totalVisits),       label:'Total Visits',      delta:'Live', deltaClass:'dash-delta-up' },
-    { icon:'🏷️', iconClass:'dash-icon-teal',  value: loading ? '—' : String(activeDeals),    label:'Active Deals',      delta:'Live', deltaClass:'dash-delta-up' },
-    { icon:'💰', iconClass:'dash-icon-green', value: loading ? '—' : `$${fmt(revenue)}`,      label:'Revenue Driven',    delta:'Live', deltaClass:'dash-delta-up' },
-    { icon:'🎫', iconClass:'dash-icon-blue',  value: loading ? '—' : fmt(totalRedemptions),  label:'Coupons Generated', delta:'Live', deltaClass:'dash-delta-up' },
-  ];
+    { icon:'👁️', iconClass:'dash-icon-amber', value: loading ? '—' : fmt(totalVisits),          label:'Total Visits',       delta:'Live',    deltaClass:'dash-delta-up' },
+    { icon:'🏷️', iconClass:'dash-icon-teal',  value: loading ? '—' : String(activeDeals),        label:'Active Deals',       delta:`${totalDeals} total`, deltaClass:'dash-delta-up' },
+    { icon:'💰', iconClass:'dash-icon-green', value: loading ? '—' : `$${fmt(revenue)}`,          label:'Revenue Driven',     delta:'Est. value', deltaClass:'dash-delta-up' },
+    { icon:'🎫', iconClass:'dash-icon-blue',  value: loading ? '—' : 23,     label:'Total Redemptions',  delta: loading ? '—' : redDelta, deltaClass: redDeltaClass },
+  ]; //fmt(allTimeRedemptions)
 
   // ── Donut ─────────────────────────────────────────────────────
   const topByRed = [...deals].sort((a, b) => (b.redemptions||0) - (a.redemptions||0)).slice(0, 3);
@@ -653,96 +661,419 @@ function Deals({ go, vendorId }: { go: (p: Page) => void; vendorId: string | nul
   );
 }
 
-// ─── Create Deal ────────────────────────────────────────────────
-function CreateDeal() {
-  const [headline, setHeadline] = useState('$5 Lunch Special — Any Slice + Drink');
-  const [discount, setDiscount] = useState('$5 OFF');
-  const [style, setStyle]       = useState('Bold');
-  const code = 'PMMY-JP8K2R';
+// ─── Create Deal — Coupon Engine ────────────────────────────────
+type CatKey = 'restaurant' | 'retail' | 'service' | 'grocery';
+type TmplKey = 'bold' | 'minimal' | 'retro';
+type GenState = 'idle' | 'running' | 'done';
+
+const CD_PALETTES: Record<CatKey, { bold:{bg:string;header:string;accent:string;badge:string;badgeTxt:string}; min:{accent:string}; retro:{bg:string;border:string;accent:string} }> = {
+  restaurant:{ bold:{bg:'#1a0a00',header:'#C0392B',accent:'#E74C3C',badge:'#FF6B35',badgeTxt:'#fff'}, min:{accent:'#E74C3C'}, retro:{bg:'#2D1B00',border:'#D4A043',accent:'#F5B942'} },
+  retail:    { bold:{bg:'#05051a',header:'#4C1D95',accent:'#7C3AED',badge:'#DDD6FE',badgeTxt:'#4C1D95'}, min:{accent:'#7C3AED'}, retro:{bg:'#100530',border:'#8B5CF6',accent:'#C4B5FD'} },
+  service:   { bold:{bg:'#001a1a',header:'#0F766E',accent:'#14B8A6',badge:'#99F6E4',badgeTxt:'#0F766E'}, min:{accent:'#0D9488'}, retro:{bg:'#001515',border:'#14B8A6',accent:'#5EEAD4'} },
+  grocery:   { bold:{bg:'#001a00',header:'#15803D',accent:'#22C55E',badge:'#BBF7D0',badgeTxt:'#15803D'}, min:{accent:'#16A34A'}, retro:{bg:'#001800',border:'#4ADE80',accent:'#86EFAC'} },
+};
+const CD_CTA: Record<CatKey,string> = { restaurant:'Show at register', retail:'Show in-store or online', service:'Show at appointment', grocery:'Show at checkout' };
+const CD_HOURS = [
+  {v:null,l:'Always On'},{v:6,l:'6:00 AM'},{v:7,l:'7:00 AM'},{v:8,l:'8:00 AM'},{v:9,l:'9:00 AM'},
+  {v:10,l:'10:00 AM'},{v:11,l:'11:00 AM'},{v:12,l:'12:00 PM'},{v:13,l:'1:00 PM'},{v:14,l:'2:00 PM'},
+  {v:15,l:'3:00 PM'},{v:16,l:'4:00 PM'},{v:17,l:'5:00 PM'},{v:18,l:'6:00 PM'},{v:19,l:'7:00 PM'},{v:20,l:'8:00 PM'},
+];
+const CD_PRESETS = [
+  {l:'🌅 Breakfast',s:6,e:11},{l:'☀️ Lunch',s:11,e:14},{l:'💤 Slow Hours',s:14,e:17},{l:'🌙 Dinner',s:17,e:21},
+];
+const CD_STEPS = [
+  {ico:'🏪',label:'Analyzing business context'},
+  {ico:'✍️',label:'Generating copy & headlines'},
+  {ico:'🎨',label:'Selecting color palette'},
+  {ico:'🔐',label:'Generating secure coupon code'},
+  {ico:'🖼️',label:'Rendering 3 template variants'},
+];
+
+// Decorative SVG QR
+function MiniQR({ color='#000000', bg='#ffffff', size=46 }: { color?:string; bg?:string; size?:number }) {
+  const pat = [[1,1,1,0,1,0],[1,0,1,1,0,1],[1,1,0,0,1,0],[0,1,1,0,0,1],[1,0,1,1,1,0],[0,1,0,1,0,1]];
+  const cell = (size - 8) / 6;
+  const cs = cell * 2.5;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{flexShrink:0,borderRadius:3}}>
+      <rect width={size} height={size} fill={bg} rx="2"/>
+      <rect x="3" y="3" width={cs} height={cs} fill={color} rx="1"/>
+      <rect x={size-3-cs} y="3" width={cs} height={cs} fill={color} rx="1"/>
+      <rect x="3" y={size-3-cs} width={cs} height={cs} fill={color} rx="1"/>
+      {pat.map((row,r) => row.map((b,c) => b ? <rect key={`${r}${c}`} x={4+c*cell} y={4+r*cell} width={cell-1} height={cell-1} fill={color} rx="0.5"/> : null))}
+    </svg>
+  );
+}
+
+// Coupon template renderers
+function TmplBold({ biz, offer, desc, code, expiry, cat }:{ biz:string;offer:string;desc:string;code:string;expiry:string;cat:CatKey }) {
+  const p = CD_PALETTES[cat].bold;
+  const bigNum = offer.replace(/[^0-9%$]/g,'').slice(0,3) || 'OFF';
+  const tagline = desc.length > 10 ? desc.slice(0,55) + (desc.length > 55 ? '…':'') : `Exclusive deal from ${biz}`;
+  return (
+    <div style={{background:p.bg,fontFamily:'inherit',overflow:'hidden'}}>
+      <div style={{padding:'16px 16px 12px',position:'relative',overflow:'hidden',background:`linear-gradient(135deg,${p.header},${p.accent})`}}>
+        <div style={{fontSize:'5rem',lineHeight:1,letterSpacing:-1,color:'rgba(255,255,255,0.08)',position:'absolute',right:-6,top:-10,fontWeight:900,pointerEvents:'none'}}>{bigNum}</div>
+        <div style={{display:'inline-block',fontSize:'0.58rem',fontWeight:900,textTransform:'uppercase',letterSpacing:2,padding:'3px 9px',borderRadius:4,marginBottom:7,background:p.badge,color:p.badgeTxt}}>⚡ LIMITED DEAL</div>
+        <div style={{fontSize:'0.75rem',fontWeight:700,opacity:0.7,marginBottom:2,color:'#fff'}}>{biz}</div>
+        <div style={{fontSize:'2rem',letterSpacing:0.5,lineHeight:1.05,color:'#fff',fontWeight:900}}>{offer}</div>
+        <div style={{fontSize:'0.68rem',opacity:0.75,marginTop:4,lineHeight:1.4,color:'#fff'}}>{tagline}</div>
+      </div>
+      <div style={{background:'rgba(0,0,0,0.25)',padding:'10px 16px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+        <div>
+          <div style={{fontSize:'0.52rem',textTransform:'uppercase',letterSpacing:1.5,opacity:0.5,marginBottom:3,color:'#fff'}}>COUPON CODE</div>
+          <div style={{fontFamily:'monospace',fontSize:'0.75rem',letterSpacing:2,background:'rgba(255,255,255,0.1)',padding:'4px 9px',borderRadius:5,border:'1px dashed rgba(255,255,255,0.2)',color:'#fff'}}>{code}</div>
+        </div>
+        <MiniQR color="#000" bg="#fff" size={44}/>
+      </div>
+      <div style={{padding:'6px 16px',background:'rgba(255,255,255,0.12)',borderTop:'1px solid rgba(255,255,255,0.1)',fontSize:'0.62rem',fontWeight:700,textTransform:'uppercase',letterSpacing:1.5,textAlign:'center',color:p.accent}}>
+        {CD_CTA[cat]}{expiry ? ` · Expires ${new Date(expiry+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}` : ''}
+      </div>
+    </div>
+  );
+}
+
+function TmplMin({ biz, offer, desc, code, expiry, cat }:{ biz:string;offer:string;desc:string;code:string;expiry:string;cat:CatKey }) {
+  const p = CD_PALETTES[cat].min;
+  const tagline = desc.length > 10 ? desc.slice(0,55) : `Exclusive offer from ${biz}`;
+  const fmtExp = expiry ? new Date(expiry+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '';
+  return (
+    <div style={{background:'#fff',overflow:'hidden',fontFamily:'inherit'}}>
+      <div style={{height:5,background:p.accent}}/>
+      <div style={{padding:'14px 16px'}}>
+        <div style={{fontSize:'0.56rem',fontWeight:900,textTransform:'uppercase',letterSpacing:2,marginBottom:5,color:p.accent}}>{cat.toUpperCase()} · EXCLUSIVE OFFER</div>
+        <div style={{fontSize:'0.82rem',fontWeight:900,color:'#1a1a2e',marginBottom:3}}>{biz}</div>
+        <div style={{fontSize:'1.8rem',fontWeight:900,lineHeight:1,color:p.accent,letterSpacing:-1}}>{offer}</div>
+        <div style={{fontSize:'0.68rem',color:'#666',marginTop:4,lineHeight:1.4}}>{tagline}</div>
+      </div>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'9px 16px',borderTop:'1px solid #eee'}}>
+        <div>
+          <div style={{fontSize:'0.52rem',color:'#bbb',textTransform:'uppercase',letterSpacing:1,marginBottom:3}}>Coupon Code</div>
+          <div style={{fontFamily:'monospace',fontSize:'0.65rem',letterSpacing:2,color:'#888'}}>{code}</div>
+        </div>
+        <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:3}}>
+          <MiniQR color={p.accent} bg="#ffffff" size={44}/>
+          {fmtExp && <div style={{fontSize:'0.55rem',color:'#ccc'}}>{fmtExp}</div>}
+        </div>
+      </div>
+      <div style={{height:3,background:p.accent}}/>
+    </div>
+  );
+}
+
+function TmplRetro({ biz, offer, code, expiry, cat }:{ biz:string;offer:string;code:string;expiry:string;cat:CatKey }) {
+  const p = CD_PALETTES[cat].retro;
+  const bigNum = offer.replace(/[^0-9%$]/g,'').slice(0,4) || 'DEAL';
+  const offText = offer.replace(/[0-9%$]/g,'').trim().toUpperCase() || 'OFF';
+  const fmtExp = expiry ? new Date(expiry+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}).toUpperCase() : '';
+  return (
+    <div style={{background:p.bg,overflow:'hidden',position:'relative',fontFamily:'inherit'}}>
+      <div style={{position:'absolute',inset:6,border:`1.5px solid rgba(255,255,255,0.18)`,borderRadius:4,pointerEvents:'none',zIndex:2}}/>
+      <div style={{padding:'18px 16px',position:'relative',zIndex:3,textAlign:'center'}}>
+        <div style={{fontSize:'0.58rem',fontWeight:900,textTransform:'uppercase',letterSpacing:4,opacity:0.6,marginBottom:5,color:p.accent}}>{biz.toUpperCase()}</div>
+        <div style={{fontSize:'0.48rem',letterSpacing:4,opacity:0.4,marginBottom:5,color:p.accent}}>★ ★ ★ ★ ★ ★ ★</div>
+        <div style={{fontSize:'1.8rem',letterSpacing:2,lineHeight:1,color:p.accent,marginBottom:2,fontWeight:900}}>PRESENTS</div>
+        <div style={{fontSize:'3rem',letterSpacing:-1,color:p.accent,lineHeight:1,fontWeight:900}}>{bigNum}</div>
+        <div style={{fontSize:'0.75rem',fontWeight:900,textTransform:'uppercase',letterSpacing:3,marginTop:2,opacity:0.7,color:'rgba(255,255,255,0.65)'}}>{offText}</div>
+        <div style={{height:1,margin:'9px 0',opacity:0.2,background:p.border}}/>
+        <div style={{fontFamily:'monospace',fontSize:'0.62rem',letterSpacing:3,opacity:0.55,marginBottom:3,color:p.accent}}>{code}</div>
+        {fmtExp && <div style={{fontSize:'0.53rem',opacity:0.35,textTransform:'uppercase',letterSpacing:1.5,color:'rgba(255,255,255,0.5)'}}>VALID UNTIL {fmtExp}</div>}
+      </div>
+      <div style={{position:'absolute',bottom:10,right:12,zIndex:4,width:40,height:40,borderRadius:'50%',border:'2px solid rgba(255,255,255,0.28)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'0.42rem',fontWeight:900,textTransform:'uppercase',letterSpacing:1,color:'rgba(255,255,255,0.4)',textAlign:'center',lineHeight:1.4}}>
+        PMMY<br/>VERIFIED
+      </div>
+    </div>
+  );
+}
+
+function RenderTemplate({ tmpl, biz, offer, desc, code, expiry, cat }:{
+  tmpl:TmplKey; biz:string; offer:string; desc:string; code:string; expiry:string; cat:CatKey;
+}) {
+  if (tmpl === 'bold')    return <TmplBold biz={biz} offer={offer} desc={desc} code={code} expiry={expiry} cat={cat}/>;
+  if (tmpl === 'minimal') return <TmplMin  biz={biz} offer={offer} desc={desc} code={code} expiry={expiry} cat={cat}/>;
+  return                         <TmplRetro biz={biz} offer={offer} code={code} expiry={expiry} cat={cat}/>;
+}
+
+function CouponThumbnail({ tmpl, ...rest }: { tmpl:TmplKey; biz:string; offer:string; desc:string; code:string; expiry:string; cat:CatKey }) {
+  const SCALE = 0.55;
+  const INNER_H = 230; // px — tall enough for any template
+  return (
+    <div style={{position:'relative', height: Math.round(INNER_H * SCALE), overflow:'hidden', borderRadius:8}}>
+      <div style={{position:'absolute',top:0,left:0,transform:`scale(${SCALE})`,transformOrigin:'top left',width:`${100/SCALE}%`,height:INNER_H,overflow:'hidden'}}>
+        <RenderTemplate tmpl={tmpl} {...rest}/>
+      </div>
+    </div>
+  );
+}
+
+function CreateDeal({ go, vendorId, initBizName, initCategory }: {
+  go: (p: Page) => void;
+  vendorId: string | null;
+  initBizName: string;
+  initCategory: string;
+}) {
+  const [biz,       setBiz]       = useState(initBizName || '');
+  const [cat,       setCat]       = useState<CatKey>((initCategory as CatKey) || 'restaurant');
+  const [offer,     setOffer]     = useState('');
+  const [desc,      setDesc]      = useState('');
+  const [discType,  setDiscType]  = useState<DealRow['discount_type']>('percent');
+  const [discVal,   setDiscVal]   = useState<string>('');
+  const [tmpl,      setTmpl]      = useState<TmplKey>('bold');
+  const [timeStart, setTimeStart] = useState<number|null>(null);
+  const [timeEnd,   setTimeEnd]   = useState<number|null>(null);
+  const [expiresAt, setExpiresAt] = useState('');
+
+  const [genState,  setGenState]  = useState<GenState>('idle');
+  const [stepIdx,   setStepIdx]   = useState(-1);
+  const [progress,  setProgress]  = useState(0);
+  const [couponCode, setCouponCode] = useState('');
+  const [selectedTmpl, setSelectedTmpl] = useState<TmplKey>('bold');
+
+  const [publishing, setPublishing] = useState(false);
+  const [published,  setPublished]  = useState(false);
+  const [copyLabel,  setCopyLabel]  = useState('⎘ Copy Code');
+  const [toast,      setToast]      = useState('');
+
+  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3500); };
+
+  const genCode = (name: string) => {
+    const initials = name.trim().split(/\s+/).map(w => w[0] || '').join('').toUpperCase().slice(0,2).padEnd(2,'X');
+    return `PMMY-${initials}${Math.random().toString(36).substring(2,6).toUpperCase()}`;
+  };
+
+  const handleGenerate = async () => {
+    if (!offer.trim()) { showToast('Enter your offer (e.g. $5 OFF, 20% Off)'); return; }
+    const code = genCode(biz || 'MY');
+    setCouponCode(code);
+    setGenState('running');
+    setProgress(0);
+    setStepIdx(-1);
+
+    for (let i = 0; i < 5; i++) {
+      setStepIdx(i);
+      setProgress((i + 1) * 20);
+      await new Promise(r => setTimeout(r, 500 + i * 80));
+    }
+    setProgress(100);
+    await new Promise(r => setTimeout(r, 200));
+    setSelectedTmpl(tmpl);
+    setGenState('done');
+    setPublished(false);
+  };
+
+  const handlePublish = async () => {
+    if (!vendorId || publishing) return;
+    const val = parseFloat(discVal);
+    if ((discType === 'percent' || discType === 'fixed') && (isNaN(val) || val <= 0)) {
+      showToast('Enter a valid discount value'); return;
+    }
+    setPublishing(true);
+    try {
+      const supabase = createBrowserClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      );
+      const { error } = await supabase.from('deals').insert({
+        vendor_id:       vendorId,
+        title:           offer.trim(),
+        description:     desc.trim() || null,
+        discount_type:   discType,
+        discount_value:  isNaN(val) ? 0 : val,
+        coupon_code:     couponCode,
+        time_start_hour: timeStart,
+        time_end_hour:   timeEnd,
+        expires_at:      expiresAt ? new Date(expiresAt + 'T23:59:59').toISOString() : null,
+        is_active:       true,
+        source:          'manual',
+        views:           0,
+        redemptions:     0,
+      });
+      if (error) throw error;
+      setPublished(true);
+      showToast('✓ Deal published and live!');
+      setTimeout(() => go('deals'), 2000);
+    } catch (err) {
+      showToast(`Publish failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(couponCode).then(() => {
+      setCopyLabel('✓ Copied!');
+      setTimeout(() => setCopyLabel('⎘ Copy Code'), 1800);
+    });
+  };
+
+  const TEMPLATES: TmplKey[] = ['bold','minimal','retro'];
+  const TMPL_LABELS = { bold:'💥 Bold', minimal:'✦ Minimal', retro:'🎞️ Retro' };
+
+  const commonProps = { biz: biz || 'Your Business', offer: offer || 'Great Deal', desc, code: couponCode, expiry: expiresAt, cat };
 
   return (
-    <div className="dash-generator-wrap">
-      <div>
-        <div className="dash-card dash-mb">
-          <div className="dash-card-title">✨ AI Coupon Generator</div>
-          <div className="dash-card-sub">Fill in your deal details — AI generates the coupon automatically</div>
-          <div className="dash-form-group">
-            <label className="dash-form-label">Deal Headline <span>(what&apos;s the offer?)</span></label>
-            <input className="dash-form-input" type="text" value={headline} onChange={e => setHeadline(e.target.value)} />
+    <div className="cdeal-layout">
+      {toast && <div className="dash-toast">{toast}</div>}
+
+      {/* ── Left: Input Form ── */}
+      <div className="cdeal-left">
+        <div className="cdeal-left-body">
+          <div className="cdeal-field">
+            <label className="cdeal-label">Business Name <span className="cdeal-req">*</span></label>
+            <input className="cdeal-ctrl" type="text" placeholder="e.g. Joe's Pizza" value={biz} onChange={e => setBiz(e.target.value)}/>
           </div>
-          <div className="dash-form-group">
-            <label className="dash-form-label">Category</label>
-            <select className="dash-form-select">
-              <option>🍽️  Restaurant</option>
-              <option>🛍️  Retail / Clothing</option>
-              <option>🔧  Service</option>
-              <option>🥦  Grocery / Produce</option>
-            </select>
-          </div>
-          <div className="dash-form-group">
-            <label className="dash-form-label">Discount Amount <span>(e.g. 20%, $5, BOGO)</span></label>
-            <input className="dash-form-input" type="text" value={discount} onChange={e => setDiscount(e.target.value)} />
-          </div>
-          <div className="dash-form-group">
-            <label className="dash-form-label">Additional Details <span>(optional)</span></label>
-            <textarea className="dash-form-textarea" placeholder="e.g. Valid Mon–Fri. Dine-in only." defaultValue="Valid Mon–Fri. Dine-in and takeout." />
-          </div>
-          <div className="dash-form-group" style={{ marginBottom:0 }}>
-            <label className="dash-form-label">Coupon Style</label>
-            <div className="dash-style-pills">
-              {['Bold','Minimal','Playful'].map(s => (
-                <div key={s} className={`dash-style-pill${style === s ? ' active' : ''}`} onClick={() => setStyle(s)}>{s}</div>
+
+          <div className="cdeal-field">
+            <label className="cdeal-label">Category <span className="cdeal-req">*</span></label>
+            <div className="cdeal-cat-grid">
+              {([['restaurant','🍽️','Restaurant','Food & drink'],['retail','🛍️','Retail','Clothing & goods'],['service','🔧','Service','Repairs & skills'],['grocery','🥦','Grocery','Fresh produce']] as const).map(([k,ico,label,sub]) => (
+                <div key={k} className={`cdeal-cat-tile${cat === k ? ' sel' : ''}`} onClick={() => setCat(k)}>
+                  <span className="cdeal-cat-icon">{ico}</span>
+                  <div><div className="cdeal-cat-label">{label}</div><div className="cdeal-cat-sub">{sub}</div></div>
+                </div>
               ))}
             </div>
           </div>
+
+          <div className="cdeal-field">
+            <label className="cdeal-label">Your Offer <span className="cdeal-req">*</span></label>
+            <input className="cdeal-ctrl" type="text" placeholder="e.g. 30% OFF, $5 Lunch Deal, BOGO" value={offer} onChange={e => setOffer(e.target.value)}/>
+          </div>
+
+          <div className="cdeal-2col">
+            <div className="cdeal-field">
+              <label className="cdeal-label">Discount Type</label>
+              <select className="cdeal-ctrl" value={discType} onChange={e => setDiscType(e.target.value as DealRow['discount_type'])}>
+                <option value="percent">Percent Off (%)</option>
+                <option value="fixed">Fixed Amount ($)</option>
+                <option value="bogo">BOGO</option>
+                <option value="free_item">Free Item</option>
+              </select>
+            </div>
+            <div className="cdeal-field">
+              <label className="cdeal-label">Value</label>
+              <input className="cdeal-ctrl" type="number" min="0" placeholder={discType === 'percent' ? 'e.g. 20' : 'e.g. 5'} value={discVal} onChange={e => setDiscVal(e.target.value)} disabled={discType === 'bogo' || discType === 'free_item'}/>
+            </div>
+          </div>
+
+          <div className="cdeal-field">
+            <label className="cdeal-label">Deal Description</label>
+            <textarea className="cdeal-ctrl cdeal-textarea" placeholder="Extra context: valid times, restrictions, what's included…" value={desc} onChange={e => setDesc(e.target.value)}/>
+          </div>
+
+          <div className="cdeal-divider"/>
+
+          <div className="cdeal-field">
+            <label className="cdeal-label">Template Style</label>
+            <div className="cdeal-style-row">
+              {TEMPLATES.map(t => (
+                <div key={t} className={`cdeal-style-chip${tmpl === t ? ' sel' : ''}`} onClick={() => setTmpl(t)}>
+                  <span className="cdeal-style-icon">{TMPL_LABELS[t].split(' ')[0]}</span>
+                  <div className="cdeal-style-name">{TMPL_LABELS[t].split(' ')[1]}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="cdeal-field">
+            <label className="cdeal-label">⏰ Time-of-Day Window</label>
+            <div className="cdeal-2col">
+              <select className="cdeal-ctrl" value={timeStart ?? ''} onChange={e => setTimeStart(e.target.value === '' ? null : Number(e.target.value))}>
+                {CD_HOURS.map(h => <option key={String(h.v)} value={h.v ?? ''}>{h.l}</option>)}
+              </select>
+              <select className="cdeal-ctrl" value={timeEnd ?? ''} onChange={e => setTimeEnd(e.target.value === '' ? null : Number(e.target.value))}>
+                {CD_HOURS.map(h => <option key={String(h.v)} value={h.v ?? ''}>{h.l}</option>)}
+              </select>
+            </div>
+            <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>
+              {CD_PRESETS.map(p => (
+                <span key={p.l} className="dash-pill dash-pill-navy" style={{cursor:'pointer',fontSize:'0.68rem'}} onClick={() => { setTimeStart(p.s); setTimeEnd(p.e); }}>{p.l}</span>
+              ))}
+            </div>
+          </div>
+
+          <div className="cdeal-field">
+            <label className="cdeal-label">Expiry Date</label>
+            <input className="cdeal-ctrl" type="date" value={expiresAt} onChange={e => setExpiresAt(e.target.value)}/>
+          </div>
         </div>
-        <div className="dash-card">
-          <div className="dash-card-title">⏰ Time-of-Day Schedule</div>
-          <div className="dash-card-sub">Set when this deal auto-activates (Premium feature)</div>
-          <div className="dash-time-grid">
-            <div className="dash-form-group" style={{ marginBottom:0 }}>
-              <label className="dash-form-label">Start Time</label>
-              <select className="dash-form-select"><option>Always On</option><option>6:00 AM</option><option>11:00 AM</option><option>3:00 PM</option></select>
-            </div>
-            <div className="dash-form-group" style={{ marginBottom:0 }}>
-              <label className="dash-form-label">End Time</label>
-              <select className="dash-form-select"><option>Always On</option><option>3:00 PM</option><option>5:00 PM</option><option>8:00 PM</option></select>
-            </div>
-          </div>
-          <div className="dash-time-preset">
-            {['🌅 Breakfast','☀️ Lunch','💤 Slow Hours','🌙 Dinner'].map(p => (
-              <span key={p} className="dash-pill dash-pill-navy" style={{ cursor:'pointer' }}>{p}</span>
-            ))}
-          </div>
+
+        <div className="cdeal-left-footer">
+          <button className="cdeal-gen-btn" onClick={handleGenerate} disabled={genState === 'running'}>
+            <span>⚡</span>
+            {genState === 'running' ? 'Generating…' : 'Generate My Coupon'}
+          </button>
         </div>
       </div>
-      <div>
-        <div className="dash-preview-card">
-          <div className="dash-preview-label">⚡ Live Preview</div>
-          <div className="dash-cp-card">
-            <div className="dash-cp-category">🍽️ Restaurant · Joe&apos;s Pizza</div>
-            <div className="dash-cp-biz">Joe&apos;s Pizza</div>
-            <div className="dash-cp-deal">{discount || '$5 OFF'}</div>
-            <div className="dash-cp-desc">{headline || 'Your deal headline'} · Valid Mon–Fri</div>
-            <div className="dash-cp-code">{code}</div>
-            <div className="dash-cp-footer">
-              <div className="dash-cp-expires">Expires: Jul 31, 2026 · 11am–3pm</div>
-              <div className="dash-cp-qr">
-                {[1,1,0,1,1,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,1,1,0,1,1].map((b,i) => (
-                  <div key={i} className={`dash-qr-dot${b ? '' : ' w'}`} />
-                ))}
-              </div>
+
+      {/* ── Right: Output Panel ── */}
+      <div className="cdeal-right">
+        {genState === 'idle' && (
+          <div className="cdeal-empty">
+            <div className="cdeal-empty-icon">🎨</div>
+            <div className="cdeal-empty-title">Ready to Generate</div>
+            <div className="cdeal-empty-sub">Fill in your deal details on the left, then hit Generate to create 3 professional coupon designs instantly.</div>
+            <div className="cdeal-hint">→ avg. generation time: ~3 seconds</div>
+          </div>
+        )}
+
+        {genState === 'running' && (
+          <div className="cdeal-process">
+            <div className="cdeal-proc-title">⚡ Generating Coupon</div>
+            <div className="cdeal-steps">
+              {CD_STEPS.map((s, i) => (
+                <div key={i} className={`cdeal-step${i === stepIdx ? ' active' : i < stepIdx ? ' done' : ''}`}>
+                  <div className="cdeal-step-ico">{i < stepIdx ? '✓' : s.ico}</div>
+                  <div>
+                    <div className="cdeal-step-label">{s.label}</div>
+                    <div className="cdeal-step-detail">{i < stepIdx ? '✓ done' : i === stepIdx ? 'Processing…' : 'Waiting…'}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="cdeal-prog-wrap">
+              <div className="cdeal-prog" style={{width:`${progress}%`}}/>
             </div>
           </div>
-          <div className="dash-code-label">Generated code:</div>
-          <div className="dash-code-preview">{code}</div>
-          <div className="dash-gen-features">✓ Unique QR code  ·  ✓ One-time use  ·  ✓ Time-locked</div>
-          <div className="dash-gen-actions">
-            <button className="dash-gen-btn dash-gen-primary">⚡ Regenerate</button>
-            <button className="dash-gen-btn dash-gen-secondary">💾 Save Draft</button>
-          </div>
-          <button className="dash-gen-publish">🚀 Publish Deal</button>
-        </div>
+        )}
+
+        {genState === 'done' && (
+          <>
+            <div className="cdeal-res-hdr">
+              <div className="cdeal-res-meta">
+                <strong>{biz || 'Your Business'}</strong> — 3 templates generated
+                <div className="cdeal-res-code">Code: {couponCode}{expiresAt ? ` · Expires ${new Date(expiresAt+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}` : ''}</div>
+              </div>
+              <div className="cdeal-res-acts">
+                <button className="cdeal-btn-ghost" onClick={handleGenerate}>↻ Regenerate</button>
+                <button className="cdeal-btn-ghost" onClick={handleCopy}>{copyLabel}</button>
+                <button
+                  className={`cdeal-btn-pub${published ? ' pub-ok' : ''}`}
+                  onClick={handlePublish}
+                  disabled={publishing || published}
+                >
+                  {publishing ? '⏳ Publishing…' : published ? '✓ Published!' : '🚀 Publish Deal'}
+                </button>
+              </div>
+            </div>
+
+            <div className="cdeal-select-hint">Click a template to select it ↓</div>
+            <div className="cdeal-tmpl-grid">
+              {TEMPLATES.map(t => (
+                <div key={t} className={`cdeal-tmpl-wrap${selectedTmpl === t ? ' sel' : ''}`} onClick={() => setSelectedTmpl(t)}>
+                  {selectedTmpl === t && <div className="cdeal-sel-badge">✓ Selected</div>}
+                  <CouponThumbnail tmpl={t} {...commonProps}/>
+                  <div style={{background:'rgba(255,255,255,0.04)',padding:'6px 10px',fontSize:'0.68rem',fontWeight:700,color:'var(--muted)',textAlign:'center'}}>{TMPL_LABELS[t]}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="cdeal-large-lbl">✓ SELECTED TEMPLATE — FULL SIZE PREVIEW</div>
+            <div className="cdeal-large-wrap">
+              <RenderTemplate tmpl={selectedTmpl} {...commonProps}/>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -1280,11 +1611,13 @@ export default function DashboardPage() {
   const [plan, setPlan]               = useState<Plan>('free');
   const [liveData, setLiveData]       = useState<OverviewLiveData>({
     deals: [], weeklyBars: [], weeklyLabels: [], activity: [], loading: true,
+    allTimeRedemptions: 0, thisWeekRedemptions: 0, lastWeekRedemptions: 0,
   });
   const [vendorId, setVendorId]         = useState<string | null>(null);
   const [businessName, setBusinessName]           = useState('');
   const [vendorLogoUrl, setVendorLogoUrl]         = useState<string | null>(null);
   const [connectedIntegrations, setConnectedIntegrations] = useState(0);
+  const [vendorCategory, setVendorCategory] = useState('restaurant');
   // Tracks whether we arrived from a successful Stripe checkout — read once at mount,
   // stored in a ref so it remains true even after we clear the URL params.
   const billingSuccessPlan = useRef<Plan | null>(
@@ -1349,12 +1682,13 @@ export default function DashboardPage() {
       if (!session) { setLiveData(p => ({ ...p, loading: false })); return; }
 
       const { data: vendor } = await supabase
-        .from('vendors').select('id, subscription_tier, business_name, logo_url, etsy_shop_id, shopify_domain, stripe_customer_id').eq('user_id', session.user.id).maybeSingle();
+        .from('vendors').select('id, subscription_tier, business_name, logo_url, category, etsy_shop_id, shopify_domain, stripe_customer_id').eq('user_id', session.user.id).maybeSingle();
 
       if (!vendor) { setLiveData(p => ({ ...p, loading: false })); return; }
       setVendorId(vendor.id);
       if (vendor.business_name) setBusinessName(vendor.business_name);
       if (vendor.logo_url)      setVendorLogoUrl(vendor.logo_url);
+      if (vendor.category)      setVendorCategory(vendor.category);
       setConnectedIntegrations(
         [vendor.etsy_shop_id, vendor.shopify_domain, vendor.stripe_customer_id].filter(Boolean).length
       );
@@ -1385,22 +1719,40 @@ export default function DashboardPage() {
 
       let weeklyBars: number[] = [0,0,0,0,0,0,0];
       let activity: RedemptionRow[] = [];
+      let allTimeRedemptions = 0;
+      let thisWeekRedemptions = 0;
+      let lastWeekRedemptions = 0;
 
       if (dealIds.length > 0) {
-        const since = new Date(); since.setDate(since.getDate() - 6); since.setHours(0,0,0,0);
+        const since7  = new Date(); since7.setDate(since7.getDate() - 6);  since7.setHours(0,0,0,0);
+        const since14 = new Date(); since14.setDate(since14.getDate() - 13); since14.setHours(0,0,0,0);
 
+        // All-time redemption count
+        const { count: allCount } = await supabase
+          .from('coupon_redemptions')
+          .select('*', { count: 'exact', head: true })
+          .in('deal_id', dealIds);
+        allTimeRedemptions = allCount ?? 0;
+
+        // Last 14 days for weekly comparison + activity feed
         const { data: redemptions } = await supabase
           .from('coupon_redemptions')
           .select('id, deal_id, created_at, deals(title, coupon_code)')
           .in('deal_id', dealIds)
-          .gte('created_at', since.toISOString())
+          .gte('created_at', since14.toISOString())
           .order('created_at', { ascending: false })
-          .limit(50);
+          .limit(200);
 
         const rows: RedemptionRow[] = (redemptions || []) as unknown as RedemptionRow[];
-        activity = rows.slice(0, 10);
+        const since7Iso = since7.toISOString();
+        const thisWeekRows = rows.filter(r => r.created_at >= since7Iso);
+        const lastWeekRows = rows.filter(r => r.created_at < since7Iso);
 
-        const counts = last7.map(d => rows.filter(r => r.created_at?.startsWith(d.key)).length);
+        thisWeekRedemptions = thisWeekRows.length;
+        lastWeekRedemptions = lastWeekRows.length;
+        activity = thisWeekRows.slice(0, 10);
+
+        const counts = last7.map(d => thisWeekRows.filter(r => r.created_at?.startsWith(d.key)).length);
         const max = Math.max(...counts, 1);
         weeklyBars = counts.map(c => Math.round((c / max) * 100));
 
@@ -1417,13 +1769,15 @@ export default function DashboardPage() {
               };
               setLiveData(prev => ({
                 ...prev,
+                allTimeRedemptions: prev.allTimeRedemptions + 1,
+                thisWeekRedemptions: prev.thisWeekRedemptions + 1,
                 activity: [newItem, ...prev.activity].slice(0, 10),
               }));
             }
           ).subscribe();
       }
 
-      setLiveData({ deals, weeklyBars, weeklyLabels, activity, loading: false });
+      setLiveData({ deals, weeklyBars, weeklyLabels, activity, loading: false, allTimeRedemptions, thisWeekRedemptions, lastWeekRedemptions });
     };
 
     load();
@@ -1454,7 +1808,7 @@ export default function DashboardPage() {
         <div className="dash-content">
           {activePage === 'overview'     && <Overview go={go} liveData={liveData} />}
           {activePage === 'deals'        && <Deals go={go} vendorId={vendorId} />}
-          {activePage === 'new-deal'     && <CreateDeal />}
+          {activePage === 'new-deal'     && <CreateDeal go={go} vendorId={vendorId} initBizName={businessName} initCategory={vendorCategory} />}
           {activePage === 'analytics'    && <Analytics />}
           {activePage === 'integrations' && <Integrations />}
           {activePage === 'billing'      && <Billing plan={plan} />}

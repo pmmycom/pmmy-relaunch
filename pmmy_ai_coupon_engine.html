@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PMMY — AI Coupon Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet"/>
+<style>
+/* ── RESET ─────────────────────────────────── */
+*{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  --bg:#060E1A;
+  --panel:#0B1625;
+  --panel2:#0F1E30;
+  --border:rgba(255,255,255,0.07);
+  --teal:#00D4B8;
+  --teal2:#00A896;
+  --teal-dim:rgba(0,212,184,0.12);
+  --amber:#FFB800;
+  --amber-dim:rgba(255,184,0,0.12);
+  --red:#FF4D6D;
+  --white:#FFFFFF;
+  --text:#C8D8E8;
+  --muted:#4A6A8A;
+  --mono:'DM Mono',monospace;
+  --display:'Bebas Neue',sans-serif;
+  --body:'Lato',sans-serif;
+}
+
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--body);overflow:hidden}
+
+/* ── NOISE TEXTURE ─────────────────────────── */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  opacity:0.4;
+}
+
+/* ── GLOW ORBS ─────────────────────────────── */
+.orb{position:fixed;border-radius:50%;pointer-events:none;filter:blur(80px);z-index:0}
+.orb1{width:500px;height:500px;background:radial-gradient(circle,rgba(0,168,150,0.12),transparent 70%);top:-200px;left:-100px}
+.orb2{width:400px;height:400px;background:radial-gradient(circle,rgba(255,184,0,0.07),transparent 70%);bottom:-100px;right:100px}
+
+/* ── LAYOUT ────────────────────────────────── */
+.app{position:relative;z-index:1;display:grid;grid-template-columns:460px 1fr;height:100vh;overflow:hidden}
+
+/* ── LEFT PANEL: INPUT ─────────────────────── */
+.input-panel{
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;height:100vh;overflow:hidden;
+}
+
+.panel-header{
+  padding:22px 24px 18px;
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.brand-logo{
+  font-family:var(--display);font-size:1.4rem;letter-spacing:1px;color:var(--white);
+}
+.brand-logo span{color:var(--teal)}
+.brand-badge{
+  font-family:var(--mono);font-size:0.6rem;font-weight:500;
+  background:var(--teal-dim);border:1px solid rgba(0,212,184,0.25);
+  color:var(--teal);padding:3px 8px;border-radius:4px;letter-spacing:1px
+}
+.panel-title{font-size:1.05rem;font-weight:900;color:var(--white);letter-spacing:-0.3px}
+.panel-sub{font-size:0.75rem;color:var(--muted);margin-top:3px}
+
+.panel-body{flex:1;overflow-y:auto;padding:20px 24px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+
+/* ── FORM CONTROLS ─────────────────────────── */
+.field{margin-bottom:16px}
+.field-label{
+  font-size:0.68rem;font-weight:700;color:var(--teal);
+  text-transform:uppercase;letter-spacing:1.5px;
+  margin-bottom:7px;display:flex;align-items:center;gap:6px
+}
+.field-label .req{color:var(--amber);font-size:0.7rem}
+
+.ctrl{
+  width:100%;background:var(--panel2);
+  border:1px solid var(--border);border-radius:8px;
+  padding:10px 13px;font-size:0.83rem;color:var(--white);
+  font-family:var(--body);outline:none;transition:border 0.2s,box-shadow 0.2s;
+  -webkit-appearance:none;
+}
+.ctrl:focus{border-color:rgba(0,212,184,0.5);box-shadow:0 0 0 3px rgba(0,212,184,0.08)}
+.ctrl::placeholder{color:var(--muted)}
+textarea.ctrl{resize:none;min-height:72px;line-height:1.5}
+
+/* Category grid */
+.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cat-tile{
+  background:var(--panel2);border:1.5px solid var(--border);
+  border-radius:8px;padding:10px 12px;cursor:pointer;
+  display:flex;align-items:center;gap:9px;transition:all 0.15s;
+}
+.cat-tile:hover{border-color:rgba(0,212,184,0.3);background:rgba(0,212,184,0.05)}
+.cat-tile.selected{border-color:var(--teal);background:var(--teal-dim)}
+.cat-tile-icon{font-size:1.3rem;flex-shrink:0}
+.cat-tile-label{font-size:0.78rem;font-weight:700;color:var(--text)}
+.cat-tile-sub{font-size:0.65rem;color:var(--muted)}
+
+/* Style switcher */
+.style-row{display:flex;gap:6px}
+.style-chip{
+  flex:1;padding:8px 6px;border-radius:7px;border:1.5px solid var(--border);
+  background:var(--panel2);cursor:pointer;text-align:center;transition:all 0.15s;
+}
+.style-chip:hover{border-color:rgba(0,212,184,0.3)}
+.style-chip.sel{border-color:var(--teal);background:var(--teal-dim)}
+.style-chip-icon{font-size:1.1rem;display:block;margin-bottom:3px}
+.style-chip-name{font-size:0.68rem;font-weight:700;color:var(--text)}
+
+/* Divider */
+.divider{height:1px;background:var(--border);margin:18px 0}
+
+/* ── GENERATE BUTTON ───────────────────────── */
+.panel-footer{padding:16px 24px;border-top:1px solid var(--border);flex-shrink:0}
+.gen-btn{
+  width:100%;background:var(--teal2);color:#000;border:none;border-radius:10px;
+  padding:14px;font-size:0.92rem;font-weight:900;letter-spacing:0.5px;
+  cursor:pointer;font-family:var(--body);transition:all 0.2s;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  position:relative;overflow:hidden;
+}
+.gen-btn::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent);
+  transform:translateX(-100%);
+}
+.gen-btn:hover{background:var(--teal);transform:translateY(-1px);box-shadow:0 8px 32px rgba(0,212,184,0.3)}
+.gen-btn:hover::before{animation:shimmer 0.6s ease forwards}
+.gen-btn:active{transform:translateY(0)}
+.gen-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+@keyframes shimmer{to{transform:translateX(100%)}}
+.gen-icon{font-size:1.1rem;animation:none}
+.gen-btn:hover .gen-icon{animation:pulse-icon 0.5s ease}
+@keyframes pulse-icon{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+
+/* ── RIGHT PANEL: OUTPUT ───────────────────── */
+.output-panel{
+  display:flex;flex-direction:column;height:100vh;overflow:hidden;
+  background:var(--bg);
+}
+
+.output-header{
+  padding:18px 28px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.output-tabs{display:flex;gap:4px}
+.tab{
+  padding:7px 16px;border-radius:7px;font-size:0.78rem;font-weight:700;
+  cursor:pointer;transition:all 0.15s;border:1px solid transparent;
+  color:var(--muted);font-family:var(--body);background:none;
+}
+.tab:hover{color:var(--text)}
+.tab.active{background:var(--teal-dim);border-color:rgba(0,212,184,0.3);color:var(--teal)}
+.output-actions{display:flex;gap:8px}
+.action-btn{
+  padding:7px 16px;border-radius:7px;font-size:0.75rem;font-weight:700;
+  cursor:pointer;font-family:var(--body);border:1px solid var(--border);
+  background:var(--panel);color:var(--muted);transition:all 0.15s;
+}
+.action-btn:hover{border-color:var(--teal);color:var(--teal);background:var(--teal-dim)}
+.action-btn.primary{background:var(--teal2);color:#000;border-color:var(--teal2)}
+.action-btn.primary:hover{background:var(--teal);border-color:var(--teal)}
+
+.output-body{flex:1;overflow-y:auto;padding:28px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+
+/* ── EMPTY STATE ───────────────────────────── */
+#empty-state{
+  height:100%;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;text-align:center;
+  animation:fadeIn 0.4s ease;
+}
+.empty-icon{
+  font-size:3.5rem;
+  animation:float 3s ease-in-out infinite;
+}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.empty-title{font-size:1.2rem;font-weight:900;color:var(--white)}
+.empty-sub{font-size:0.82rem;color:var(--muted);max-width:280px;line-height:1.6}
+.empty-hint{
+  font-family:var(--mono);font-size:0.7rem;color:var(--teal);
+  background:var(--teal-dim);border:1px solid rgba(0,212,184,0.2);
+  padding:8px 16px;border-radius:6px;
+}
+
+/* ── AI PROCESSING ─────────────────────────── */
+#processing-state{
+  height:100%;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:0;
+}
+.process-wrap{width:360px}
+.process-title{
+  font-family:var(--mono);font-size:0.7rem;color:var(--teal);
+  text-transform:uppercase;letter-spacing:2px;margin-bottom:20px;text-align:center;
+}
+.process-steps{display:flex;flex-direction:column;gap:0}
+.p-step{
+  display:flex;align-items:flex-start;gap:12px;padding:10px 0;
+  border-bottom:1px solid var(--border);opacity:0.25;transition:all 0.3s;
+}
+.p-step.active{opacity:1}
+.p-step.done{opacity:0.6}
+.p-step-icon{
+  width:28px;height:28px;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.8rem;flex-shrink:0;margin-top:1px;
+  background:var(--panel);border:1px solid var(--border);
+}
+.p-step.active .p-step-icon{background:var(--teal-dim);border-color:rgba(0,212,184,0.4)}
+.p-step.done .p-step-icon{background:rgba(0,212,184,0.15);border-color:rgba(0,212,184,0.3)}
+.p-step-text{}
+.p-step-label{font-size:0.78rem;font-weight:700;color:var(--white)}
+.p-step-detail{font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-top:2px}
+.p-step.active .p-step-detail{color:var(--teal)}
+
+.progress-bar-wrap{margin-top:24px;height:3px;background:var(--border);border-radius:99px;overflow:hidden}
+.progress-bar{height:100%;background:var(--teal);border-radius:99px;width:0%;transition:width 0.4s ease}
+
+/* ── OUTPUT: RESULT PANES ──────────────────── */
+.result-pane{display:none}
+.result-pane.active{display:block;animation:slideUp 0.35s ease}
+@keyframes slideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* AI JSON output terminal */
+.terminal-block{
+  background:#030810;border:1px solid rgba(0,212,184,0.2);border-radius:10px;
+  padding:18px 20px;margin-bottom:20px;
+  font-family:var(--mono);font-size:0.72rem;line-height:1.8;
+}
+.term-header{display:flex;align-items:center;gap:8px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(0,212,184,0.15)}
+.term-dot{width:10px;height:10px;border-radius:50%}
+.term-title{font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.json-key{color:var(--teal)}
+.json-str{color:#A8FF78}
+.json-hex{color:var(--amber)}
+.json-brace{color:var(--muted)}
+
+/* ── COUPON TEMPLATES ──────────────────────── */
+.coupon-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.coupon-wrap{
+  border-radius:12px;overflow:hidden;cursor:pointer;
+  border:2px solid transparent;transition:all 0.2s;position:relative;
+}
+.coupon-wrap:hover{transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,0.4)}
+.coupon-wrap.selected{border-color:var(--teal);box-shadow:0 0 0 4px rgba(0,212,184,0.15),0 12px 40px rgba(0,0,0,0.4)}
+.selected-badge{
+  position:absolute;top:8px;right:8px;
+  background:var(--teal);color:#000;font-size:0.6rem;font-weight:900;
+  padding:3px 8px;border-radius:20px;letter-spacing:0.5px;z-index:5;
+}
+
+/* ─── TEMPLATE A: BOLD/PUNCHY ───────────── */
+.tmpl-bold{font-family:var(--body);overflow:hidden}
+.tmpl-bold .t-header{padding:18px 18px 14px;position:relative;overflow:hidden}
+.tmpl-bold .t-big-num{
+  font-family:var(--display);font-size:5.5rem;line-height:1;
+  letter-spacing:-1px;color:rgba(255,255,255,0.08);
+  position:absolute;right:-8px;top:-12px;pointer-events:none;
+}
+.tmpl-bold .t-badge{
+  display:inline-block;font-size:0.6rem;font-weight:900;
+  text-transform:uppercase;letter-spacing:2px;padding:4px 10px;border-radius:4px;
+  margin-bottom:8px;
+}
+.tmpl-bold .t-biz{font-size:0.78rem;font-weight:700;opacity:0.7;margin-bottom:2px}
+.tmpl-bold .t-deal{font-family:var(--display);font-size:2.2rem;letter-spacing:0.5px;line-height:1.05;color:#fff}
+.tmpl-bold .t-tagline{font-size:0.7rem;opacity:0.75;margin-top:5px;line-height:1.4}
+.tmpl-bold .t-body{background:rgba(0,0,0,0.25);padding:12px 18px;display:flex;align-items:center;justify-content:space-between}
+.tmpl-bold .t-code-wrap{}
+.tmpl-bold .t-code-label{font-size:0.55rem;text-transform:uppercase;letter-spacing:1.5px;opacity:0.5;margin-bottom:3px}
+.tmpl-bold .t-code{font-family:var(--mono);font-size:0.78rem;font-weight:500;letter-spacing:2px;background:rgba(255,255,255,0.1);padding:5px 10px;border-radius:5px;border:1px dashed rgba(255,255,255,0.2)}
+.tmpl-bold .t-qr{width:46px;height:46px;background:white;border-radius:5px;padding:4px;display:grid;grid-template-columns:repeat(6,1fr);gap:1.5px}
+.tmpl-bold .t-cta{padding:7px 18px;background:rgba(255,255,255,0.15);border-top:1px solid rgba(255,255,255,0.1);font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;text-align:center}
+
+/* ─── TEMPLATE B: MINIMAL/CLEAN ─────────── */
+.tmpl-min{font-family:var(--body);background:#fff;overflow:hidden}
+.tmpl-min .tm-accent{height:5px}
+.tmpl-min .tm-body{padding:16px 18px}
+.tmpl-min .tm-cat{font-size:0.58rem;font-weight:900;text-transform:uppercase;letter-spacing:2px;margin-bottom:6px}
+.tmpl-min .tm-biz{font-size:0.85rem;font-weight:900;color:#1a1a2e;margin-bottom:4px}
+.tmpl-min .tm-deal{font-size:1.9rem;font-weight:900;line-height:1;color:#1a1a2e;letter-spacing:-1px}
+.tmpl-min .tm-tagline{font-size:0.7rem;color:#666;margin-top:5px;line-height:1.4}
+.tmpl-min .tm-footer{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-top:1px solid #eee}
+.tmpl-min .tm-code{font-family:var(--mono);font-size:0.68rem;letter-spacing:2px;color:#888}
+.tmpl-min .tm-exp{font-size:0.6rem;color:#bbb}
+.tmpl-min .tm-stripe{height:3px}
+
+/* ─── TEMPLATE C: RETRO/VINTAGE ──────────── */
+.tmpl-retro{font-family:var(--body);overflow:hidden;position:relative}
+.tmpl-retro .tr-border{
+  position:absolute;inset:6px;border-radius:4px;pointer-events:none;z-index:2;
+}
+.tmpl-retro .tr-inner{padding:20px 18px;position:relative;z-index:3;text-align:center}
+.tmpl-retro .tr-logo{font-size:0.6rem;font-weight:900;text-transform:uppercase;letter-spacing:4px;opacity:0.6;margin-bottom:6px}
+.tmpl-retro .tr-star-row{font-size:0.5rem;letter-spacing:4px;opacity:0.4;margin-bottom:6px}
+.tmpl-retro .tr-big{font-family:var(--display);font-size:2rem;letter-spacing:2px;line-height:1;color:#fff;margin-bottom:2px}
+.tmpl-retro .tr-biz{font-size:0.65rem;opacity:0.6;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px}
+.tmpl-retro .tr-discount{
+  font-family:var(--display);font-size:3.5rem;letter-spacing:-1px;color:#fff;line-height:1;
+}
+.tmpl-retro .tr-off{font-size:0.8rem;font-weight:900;text-transform:uppercase;letter-spacing:3px;margin-top:2px;opacity:0.7}
+.tmpl-retro .tr-divider{height:1px;margin:10px 0;opacity:0.2}
+.tmpl-retro .tr-code{font-family:var(--mono);font-size:0.65rem;letter-spacing:3px;opacity:0.55;margin-bottom:4px}
+.tmpl-retro .tr-exp{font-size:0.55rem;opacity:0.35;text-transform:uppercase;letter-spacing:1.5px}
+.tmpl-retro .tr-stamp{
+  position:absolute;bottom:12px;right:14px;z-index:4;
+  width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,0.35);
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.45rem;font-weight:900;text-transform:uppercase;
+  letter-spacing:1px;color:rgba(255,255,255,0.5);text-align:center;line-height:1.4;
+}
+
+/* ── SELECTED COUPON LARGE ─────────────────── */
+#selected-display{margin-bottom:20px}
+.selected-coupon-wrap{
+  border-radius:16px;overflow:hidden;
+  box-shadow:0 20px 60px rgba(0,0,0,0.5);
+  max-width:480px;margin:0 auto;
+}
+
+/* ── DOWNLOAD BAR ──────────────────────────── */
+.download-bar{
+  background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:16px 20px;display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:20px;
+}
+.dl-info{font-size:0.8rem;color:var(--text)}
+.dl-info strong{color:var(--white);font-weight:700}
+.dl-info small{display:block;font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-top:2px}
+.dl-actions{display:flex;gap:8px}
+
+/* ── scrollbar ──────────────────────────────── */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ── QR SVG ─────────────────────────────────── */
+.qr-svg-wrap{width:46px;height:46px;background:white;border-radius:4px;padding:3px;flex-shrink:0}
+
+/* ── watermark ───────────────────────────────── */
+.wm{
+  position:fixed;bottom:14px;right:18px;z-index:99;
+  font-family:var(--mono);font-size:0.65rem;color:var(--muted);
+  background:var(--panel);border:1px solid var(--border);
+  padding:5px 12px;border-radius:20px;
+}
+</style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="app">
+
+<!-- ══════════════════════════════════════
+     LEFT PANEL — INPUT
+═══════════════════════════════════════ -->
+<div class="input-panel">
+
+  <div class="panel-header">
+    <div class="brand">
+      <div class="brand-logo">PMMY<span>.com</span></div>
+      <div class="brand-badge">AI ENGINE v1.0</div>
+    </div>
+    <div style="font-size:0.68rem;color:var(--teal);font-family:var(--mono);letter-spacing:0.5px;margin-bottom:8px;opacity:0.8">
+      Post Marketing Materials Your Way
+    </div>
+    <div class="panel-title">AI Coupon Generator</div>
+    <div class="panel-sub">Describe your deal — get 3 professional templates in seconds</div>
+  </div>
+
+  <div class="panel-body" id="panel-form">
+
+    <!-- Business Name -->
+    <div class="field">
+      <div class="field-label">Business Name <span class="req">*</span></div>
+      <input class="ctrl" type="text" id="f-bizname" placeholder="e.g. Joe's Pizza" value="Joe's Pizza"/>
+    </div>
+
+    <!-- Category -->
+    <div class="field">
+      <div class="field-label">Business Category <span class="req">*</span></div>
+      <div class="cat-grid">
+        <div class="cat-tile selected" data-cat="restaurant" onclick="selectCat(this)">
+          <div class="cat-tile-icon">🍽️</div>
+          <div><div class="cat-tile-label">Restaurant</div><div class="cat-tile-sub">Food & drink</div></div>
+        </div>
+        <div class="cat-tile" data-cat="retail" onclick="selectCat(this)">
+          <div class="cat-tile-icon">🛍️</div>
+          <div><div class="cat-tile-label">Retail</div><div class="cat-tile-sub">Clothing & goods</div></div>
+        </div>
+        <div class="cat-tile" data-cat="service" onclick="selectCat(this)">
+          <div class="cat-tile-icon">🔧</div>
+          <div><div class="cat-tile-label">Service</div><div class="cat-tile-sub">Repairs & skills</div></div>
+        </div>
+        <div class="cat-tile" data-cat="grocery" onclick="selectCat(this)">
+          <div class="cat-tile-icon">🥦</div>
+          <div><div class="cat-tile-label">Grocery</div><div class="cat-tile-sub">Fresh produce</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Offer -->
+    <div class="field">
+      <div class="field-label">Your Offer <span class="req">*</span></div>
+      <input class="ctrl" type="text" id="f-offer" placeholder="e.g. 30% OFF, $5 Deal, Buy 1 Get 1" value="$5 OFF Any Slice + Drink"/>
+    </div>
+
+    <!-- Deal description -->
+    <div class="field">
+      <div class="field-label">Deal Description</div>
+      <textarea class="ctrl" id="f-desc" placeholder="Extra context: valid times, restrictions, what it includes…">Lunch special. Valid Mon–Fri 11am–3pm. Dine-in or takeout.</textarea>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Coupon Style -->
+    <div class="field">
+      <div class="field-label">Template Style</div>
+      <div class="style-row">
+        <div class="style-chip sel" data-style="bold" onclick="selectStyle(this)">
+          <span class="style-chip-icon">💥</span>
+          <div class="style-chip-name">Bold</div>
+        </div>
+        <div class="style-chip" data-style="minimal" onclick="selectStyle(this)">
+          <span class="style-chip-icon">✦</span>
+          <div class="style-chip-name">Minimal</div>
+        </div>
+        <div class="style-chip" data-style="retro" onclick="selectStyle(this)">
+          <span class="style-chip-icon">🎞️</span>
+          <div class="style-chip-name">Retro</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Expiry -->
+    <div class="field">
+      <div class="field-label">Expiry Date</div>
+      <input class="ctrl" type="date" id="f-expiry" value="2026-07-31"/>
+    </div>
+
+  </div>
+
+  <div class="panel-footer">
+    <button class="gen-btn" id="gen-btn" onclick="startGenerate()">
+      <span class="gen-icon">⚡</span>
+      Generate My Coupon
+    </button>
+  </div>
+</div><!-- /input-panel -->
+
+
+<!-- ══════════════════════════════════════
+     RIGHT PANEL — OUTPUT
+═══════════════════════════════════════ -->
+<div class="output-panel">
+
+  <div class="output-header">
+    <div class="output-tabs">
+      <button class="tab active" id="tab-preview" onclick="switchTab('preview')">Preview</button>
+      <button class="tab" id="tab-ai" onclick="switchTab('ai')">AI Output</button>
+    </div>
+    <div class="output-actions">
+      <button class="action-btn" id="btn-regen" onclick="startGenerate()" style="display:none">↻ Regenerate</button>
+      <button class="action-btn" id="btn-copy" onclick="copyCode()" style="display:none">⎘ Copy Code</button>
+      <button class="action-btn primary" id="btn-publish" onclick="publishDeal()" style="display:none">🚀 Publish Deal</button>
+    </div>
+  </div>
+
+  <div class="output-body">
+
+    <!-- EMPTY STATE -->
+    <div id="empty-state">
+      <div class="empty-icon">🎨</div>
+      <div class="empty-title">Ready to Generate</div>
+      <div class="empty-sub">Fill in your business details on the left, then hit Generate to create 3 professional coupon designs instantly.</div>
+      <div class="empty-hint">→ avg. generation time: 3.2 seconds</div>
+    </div>
+
+    <!-- PROCESSING STATE -->
+    <div id="processing-state">
+      <div class="process-wrap">
+        <div class="process-title">⚡ AI Processing</div>
+        <div class="process-steps" id="process-steps">
+          <div class="p-step" id="step-0">
+            <div class="p-step-icon">🏪</div>
+            <div class="p-step-text">
+              <div class="p-step-label">Analyzing business context</div>
+              <div class="p-step-detail" id="step-0-detail">Waiting…</div>
+            </div>
+          </div>
+          <div class="p-step" id="step-1">
+            <div class="p-step-icon">✍️</div>
+            <div class="p-step-text">
+              <div class="p-step-label">Generating copy & headlines</div>
+              <div class="p-step-detail" id="step-1-detail">Waiting…</div>
+            </div>
+          </div>
+          <div class="p-step" id="step-2">
+            <div class="p-step-icon">🎨</div>
+            <div class="p-step-text">
+              <div class="p-step-label">Selecting color palette</div>
+              <div class="p-step-detail" id="step-2-detail">Waiting…</div>
+            </div>
+          </div>
+          <div class="p-step" id="step-3">
+            <div class="p-step-icon">🔐</div>
+            <div class="p-step-text">
+              <div class="p-step-label">Generating secure coupon code</div>
+              <div class="p-step-detail" id="step-3-detail">Waiting…</div>
+            </div>
+          </div>
+          <div class="p-step" id="step-4">
+            <div class="p-step-icon">🖼️</div>
+            <div class="p-step-text">
+              <div class="p-step-label">Rendering 3 template variants</div>
+              <div class="p-step-detail" id="step-4-detail">Waiting…</div>
+            </div>
+          </div>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PREVIEW RESULT -->
+    <div class="result-pane" id="result-preview">
+
+      <!-- Download bar -->
+      <div class="download-bar" id="dl-bar">
+        <div class="dl-info">
+          <strong id="dl-biz-name">Joe's Pizza</strong> — 3 templates generated
+          <small id="dl-code-display">Code: PMMY-JP5X2R · Expires Jul 31, 2026</small>
+        </div>
+        <div class="dl-actions">
+          <button class="action-btn" onclick="downloadCoupon()">⬇ Download PNG</button>
+          <button class="action-btn" onclick="shareLink()">🔗 Share Link</button>
+        </div>
+      </div>
+
+      <!-- 3 Coupon Templates -->
+      <div style="margin-bottom:14px;font-size:0.72rem;color:var(--muted)">
+        Click a template to select it ↓
+      </div>
+      <div class="coupon-grid" id="coupon-grid">
+        <!-- injected by JS -->
+      </div>
+
+      <!-- Selected large view -->
+      <div id="selected-display" style="display:none">
+        <div style="font-size:0.72rem;color:var(--teal);margin-bottom:10px;font-family:var(--mono)">
+          ✓ SELECTED TEMPLATE — FULL SIZE PREVIEW
+        </div>
+        <div class="selected-coupon-wrap" id="selected-large">
+          <!-- injected by JS -->
+        </div>
+      </div>
+
+    </div><!-- /result-preview -->
+
+    <!-- AI OUTPUT RESULT -->
+    <div class="result-pane" id="result-ai">
+      <div class="terminal-block" id="ai-terminal">
+        <div class="term-header">
+          <div class="term-dot" style="background:#FF5F57"></div>
+          <div class="term-dot" style="background:#FEBC2E"></div>
+          <div class="term-dot" style="background:#28C840"></div>
+          <div class="term-title">GPT-4o Response · model: claude-sonnet · latency: 1.42s</div>
+        </div>
+        <div id="ai-json-output">
+          <!-- injected by JS -->
+        </div>
+      </div>
+      <div class="terminal-block" id="meta-terminal">
+        <div class="term-header">
+          <div class="term-dot" style="background:#5e5e5e"></div>
+          <div class="term-dot" style="background:#5e5e5e"></div>
+          <div class="term-dot" style="background:#5e5e5e"></div>
+          <div class="term-title">Coupon Metadata</div>
+        </div>
+        <div id="meta-output"><!-- injected --></div>
+      </div>
+    </div><!-- /result-ai -->
+
+  </div>
+</div><!-- /output-panel -->
+
+</div><!-- /app -->
+
+<div class="wm">PMMY AI Coupon Engine Mockup</div>
+
+<!-- CANVAS for download -->
+<canvas id="dl-canvas" style="display:none"></canvas>
+
+<script>
+// ── STATE ────────────────────────────────────────────
+let selectedCat   = 'restaurant';
+let selectedStyle = 'bold';
+let selectedTmpl  = 0;
+let currentCoupon = null;
+let activeTab     = 'preview';
+
+// ── COLOR SCHEMES per category ───────────────────────
+const PALETTES = {
+  restaurant:{
+    bold:  { bg:'#1a0a00', header:'#C0392B', accent:'#E74C3C', badge:'#FF6B35', badgeTxt:'#fff', text:'#fff' },
+    min:   { accent:'#E74C3C', cat:'#E74C3C' },
+    retro: { bg:'#2D1B00', border:'#D4A043', text:'#fff', accent:'#F5B942' },
+  },
+  retail:{
+    bold:  { bg:'#05051a', header:'#4C1D95', accent:'#7C3AED', badge:'#DDD6FE', badgeTxt:'#4C1D95', text:'#fff' },
+    min:   { accent:'#7C3AED', cat:'#7C3AED' },
+    retro: { bg:'#100530', border:'#8B5CF6', text:'#fff', accent:'#C4B5FD' },
+  },
+  service:{
+    bold:  { bg:'#001a1a', header:'#0F766E', accent:'#14B8A6', badge:'#99F6E4', badgeTxt:'#0F766E', text:'#fff' },
+    min:   { accent:'#0D9488', cat:'#0D9488' },
+    retro: { bg:'#001515', border:'#14B8A6', text:'#fff', accent:'#5EEAD4' },
+  },
+  grocery:{
+    bold:  { bg:'#001a00', header:'#15803D', accent:'#22C55E', badge:'#BBF7D0', badgeTxt:'#15803D', text:'#fff' },
+    min:   { accent:'#16A34A', cat:'#16A34A' },
+    retro: { bg:'#001800', border:'#4ADE80', text:'#fff', accent:'#86EFAC' },
+  },
+};
+
+// ── CATEGORY / STYLE SELECTORS ───────────────────────
+function selectCat(el) {
+  document.querySelectorAll('.cat-tile').forEach(t => t.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedCat = el.dataset.cat;
+}
+function selectStyle(el) {
+  document.querySelectorAll('.style-chip').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
+  selectedStyle = el.dataset.style;
+}
+function switchTab(t) {
+  activeTab = t;
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + t).classList.add('active');
+  document.querySelectorAll('.result-pane').forEach(p => p.classList.remove('active'));
+  const rp = document.getElementById('result-' + t);
+  if (rp) rp.classList.add('active');
+}
+
+// ── CODE GENERATOR ───────────────────────────────────
+function generateCode(bizName) {
+  const initials = bizName.trim().split(/\s+/).map(w => w[0] || '').join('').toUpperCase().slice(0,2).padEnd(2,'X');
+  const suffix   = Math.random().toString(36).substring(2,6).toUpperCase();
+  return `PMMY-${initials}${suffix}`;
+}
+
+// ── MINI QR (decorative) ──────────────────────────────
+function makeQRSvg(color='#000000', bg='#ffffff', size=46) {
+  // deterministic-looking 6x6 pattern
+  const pattern = [
+    [1,1,1,0,1,0],[1,0,1,1,0,1],[1,1,0,0,1,0],
+    [0,1,1,0,0,1],[1,0,1,1,1,0],[0,1,0,1,0,1]
+  ];
+  const cell = (size-8) / 6;
+  let rects = '';
+  pattern.forEach((row,r) => row.forEach((bit,c) => {
+    if(bit) rects += `<rect x="${4+c*cell}" y="${4+r*cell}" width="${cell-1}" height="${cell-1}" fill="${color}" rx="0.5"/>`;
+  }));
+  // corner squares
+  const cs = `<rect x="3" y="3" width="${cell*2.5}" height="${cell*2.5}" fill="${color}" rx="1"/>
+              <rect x="${size-3-cell*2.5}" y="3" width="${cell*2.5}" height="${cell*2.5}" fill="${color}" rx="1"/>
+              <rect x="3" y="${size-3-cell*2.5}" width="${cell*2.5}" height="${cell*2.5}" fill="${color}" rx="1"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+    <rect width="${size}" height="${size}" fill="${bg}" rx="2"/>
+    ${cs}${rects}
+  </svg>`;
+}
+
+function qrImgTag(color, bg, size=46) {
+  const svg = makeQRSvg(color, bg, size);
+  return `<img src="data:image/svg+xml;base64,${btoa(svg)}" width="${size}" height="${size}" style="border-radius:3px"/>`;
+}
+
+// ── GENERATE FLOW ────────────────────────────────────
+async function startGenerate() {
+  const bizName  = document.getElementById('f-bizname').value.trim() || 'My Business';
+  const offer    = document.getElementById('f-offer').value.trim()   || '20% OFF';
+  const desc     = document.getElementById('f-desc').value.trim();
+  const expiry   = document.getElementById('f-expiry').value;
+  const code     = generateCode(bizName);
+  const pal      = PALETTES[selectedCat];
+
+  // hide everything, show processing
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('processing-state').style.display = 'flex';
+  document.querySelectorAll('.result-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('btn-regen').style.display = 'none';
+  document.getElementById('btn-copy').style.display = 'none';
+  document.getElementById('btn-publish').style.display = 'none';
+  document.getElementById('gen-btn').disabled = true;
+
+  // Animate steps
+  const stepDetails = [
+    `category="${selectedCat}", biz="${bizName}"`,
+    `headline, tagline, cta → gpt-4o`,
+    `palette: bold="${pal.bold.header}", accent="${pal.bold.accent}"`,
+    `token=${code} · uuid=gen_random_uuid()`,
+    `3 templates: bold / minimal / retro`,
+  ];
+  const progress = document.getElementById('progress-bar');
+  progress.style.width = '0%';
+
+  for(let i = 0; i < 5; i++) {
+    // activate step
+    document.getElementById(`step-${i}`).classList.add('active');
+    document.getElementById(`step-${i}-detail`).textContent = stepDetails[i];
+    progress.style.width = `${(i+1)*20}%`;
+    await sleep(560 + i * 80);
+    document.getElementById(`step-${i}`).classList.remove('active');
+    document.getElementById(`step-${i}`).classList.add('done');
+    document.getElementById(`step-${i}-detail`).textContent = '✓ done';
+  }
+  progress.style.width = '100%';
+  await sleep(250);
+
+  // Build coupon data
+  currentCoupon = { bizName, offer, desc, expiry, code, cat: selectedCat };
+
+  // Inject AI JSON output
+  const fmtExpiry = expiry ? new Date(expiry+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : 'Jul 31, 2026';
+  const catEmojis = {restaurant:'🍽️',retail:'🛍️',service:'🔧',grocery:'🥦'};
+  document.getElementById('ai-json-output').innerHTML = renderJSON({
+    model: "gpt-4o-2024-08-06",
+    usage: { prompt_tokens: 148, completion_tokens: 62, total_tokens: 210 },
+    output: {
+      headline:      shortHeadline(offer, selectedCat),
+      tagline:       shortTagline(desc, bizName),
+      cta:           getCTA(selectedCat),
+      badge_text:    offer.toUpperCase(),
+      color_primary: pal.bold.header,
+      color_accent:  pal.bold.accent,
+      category:      selectedCat,
+    }
+  });
+
+  document.getElementById('meta-output').innerHTML = renderMeta({
+    coupon_code:   code,
+    vendor_id:     'pmmy-vendor-8f7a2',
+    deal_id:       'deal-' + Math.random().toString(36).substr(2,8),
+    discount_type: guessDiscountType(offer),
+    expires_at:    expiry + 'T23:59:59Z',
+    time_window:   desc.includes('11am') ? '11:00–15:00 local' : 'All day',
+    qr_url:        `https://pmmy.com/r/${code}`,
+    templates:     '3 variants rendered',
+    render_ms:     Math.floor(2800 + Math.random()*600),
+  });
+
+  // Update download bar
+  document.getElementById('dl-biz-name').textContent = bizName;
+  document.getElementById('dl-code-display').textContent = `Code: ${code} · Expires ${fmtExpiry}`;
+
+  // Build coupon templates
+  buildCoupons(bizName, offer, desc, code, fmtExpiry, pal);
+
+  // Show results
+  document.getElementById('processing-state').style.display = 'none';
+  switchTab('preview');
+  document.getElementById('result-preview').classList.add('active');
+  document.getElementById('btn-regen').style.display = '';
+  document.getElementById('btn-copy').style.display = '';
+  document.getElementById('btn-publish').style.display = '';
+  document.getElementById('gen-btn').disabled = false;
+
+  // reset steps for next run
+  for(let i=0;i<5;i++){
+    document.getElementById(`step-${i}`).classList.remove('active','done');
+    document.getElementById(`step-${i}-detail`).textContent = 'Waiting…';
+  }
+}
+
+// ── BUILD COUPON TEMPLATES ───────────────────────────
+function buildCoupons(biz, offer, desc, code, expiry, pal) {
+  const grid = document.getElementById('coupon-grid');
+  grid.innerHTML = '';
+
+  const templates = [
+    { name:'Bold', fn:() => tmplBold(biz, offer, desc, code, expiry, pal) },
+    { name:'Minimal', fn:() => tmplMin(biz, offer, desc, code, expiry, pal)  },
+    { name:'Retro',   fn:() => tmplRetro(biz, offer, desc, code, expiry, pal) },
+  ];
+
+  templates.forEach((t, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'coupon-wrap' + (i === 0 ? ' selected' : '');
+    wrap.onclick = () => selectTemplate(i, templates);
+    wrap.innerHTML = (i === 0 ? '<div class="selected-badge">✓ Selected</div>' : '') + t.fn();
+    grid.appendChild(wrap);
+  });
+
+  // show first selected large
+  selectedTmpl = 0;
+  showSelected(0, templates);
+}
+
+function selectTemplate(idx, templates) {
+  selectedTmpl = idx;
+  document.querySelectorAll('.coupon-wrap').forEach((w,i) => {
+    w.classList.toggle('selected', i === idx);
+    const badge = w.querySelector('.selected-badge');
+    if(badge) badge.remove();
+    if(i === idx) {
+      const b = document.createElement('div');
+      b.className = 'selected-badge'; b.textContent = '✓ Selected';
+      w.prepend(b);
+    }
+  });
+  showSelected(idx, templates);
+}
+
+function showSelected(idx, templates) {
+  const sd = document.getElementById('selected-display');
+  const sl = document.getElementById('selected-large');
+  sd.style.display = 'block';
+  sl.innerHTML = templates[idx].fn();
+  sl.style.transform = 'scale(1)';
+}
+
+// ── TEMPLATE RENDERERS ───────────────────────────────
+function tmplBold(biz, offer, desc, code, expiry, pal) {
+  const p = pal.bold;
+  const qr = qrImgTag('#000000','#ffffff',46);
+  return `<div class="tmpl-bold" style="background:${p.bg}">
+    <div class="t-header" style="background:linear-gradient(135deg,${p.header},${p.accent})">
+      <div class="t-big-num">${offer.replace(/[^0-9%$]/g,'').slice(0,3)||'OFF'}</div>
+      <div class="t-badge" style="background:${p.badge};color:${p.badgeTxt}">⚡ LIMITED DEAL</div>
+      <div class="t-biz" style="color:${p.text}">${biz}</div>
+      <div class="t-deal" style="color:${p.text}">${offer}</div>
+      <div class="t-tagline" style="color:${p.text}">${shortTagline(desc,biz)}</div>
+    </div>
+    <div class="t-body">
+      <div class="t-code-wrap">
+        <div class="t-code-label" style="color:rgba(255,255,255,0.5)">COUPON CODE</div>
+        <div class="t-code" style="color:${p.text}">${code}</div>
+      </div>
+      ${qr}
+    </div>
+    <div class="t-cta" style="color:${p.accent}">${getCTA(selectedCat)} · Expires ${expiry}</div>
+  </div>`;
+}
+
+function tmplMin(biz, offer, desc, code, expiry, pal) {
+  const p = pal.min;
+  const qr = qrImgTag(p.accent,'#ffffff',46);
+  return `<div class="tmpl-min">
+    <div class="tm-accent" style="background:${p.accent}"></div>
+    <div class="tm-body">
+      <div class="tm-cat" style="color:${p.cat}">${selectedCat.toUpperCase()} · EXCLUSIVE OFFER</div>
+      <div class="tm-biz">${biz}</div>
+      <div class="tm-deal" style="color:${p.accent}">${offer}</div>
+      <div class="tm-tagline">${shortTagline(desc,biz)}</div>
+    </div>
+    <div class="tm-footer">
+      <div>
+        <div style="font-size:0.55rem;color:#bbb;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Coupon Code</div>
+        <div class="tm-code">${code}</div>
+      </div>
+      ${qr}
+    </div>
+    <div class="tm-stripe" style="background:${p.accent}"></div>
+  </div>`;
+}
+
+function tmplRetro(biz, offer, desc, code, expiry, pal) {
+  const p = pal.retro;
+  const qr = qrImgTag(p.accent, p.bg, 44);
+  return `<div class="tmpl-retro" style="background:${p.bg}">
+    <div class="tr-border" style="border:1.5px solid rgba(255,255,255,0.2);border-radius:4px"></div>
+    <div class="tr-inner">
+      <div class="tr-logo" style="color:${p.accent}">${biz.toUpperCase()}</div>
+      <div class="tr-star-row" style="color:${p.accent}">★ ★ ★ ★ ★ ★ ★</div>
+      <div class="tr-big" style="color:${p.accent}">PRESENTS</div>
+      <div class="tr-discount" style="color:${p.accent}">${offer.replace(/[^0-9%$]/g,'').slice(0,4)||'DEAL'}</div>
+      <div class="tr-off" style="color:rgba(255,255,255,0.65)">${offer.replace(/[0-9%$]/g,'').trim().toUpperCase() || 'OFF'}</div>
+      <div class="tr-divider" style="background:${p.border}"></div>
+      <div class="tr-code" style="color:${p.accent}">${code}</div>
+      <div class="tr-exp" style="color:rgba(255,255,255,0.35)">VALID UNTIL ${expiry.toUpperCase()}</div>
+    </div>
+    <div class="tr-stamp" style="border-color:rgba(255,255,255,0.25);color:rgba(255,255,255,0.4)">
+      PMMY<br/>DEALS<br/>VERIFIED
+    </div>
+  </div>`;
+}
+
+// ── HELPERS ──────────────────────────────────────────
+function sleep(ms){ return new Promise(r => setTimeout(r,ms)) }
+
+const CTA_MAP = {restaurant:'Show at register',retail:'Show in-store or online',service:'Show at appointment',grocery:'Show at checkout'};
+function getCTA(cat){ return CTA_MAP[cat] || 'Show to redeem' }
+
+function shortHeadline(offer, cat) {
+  const map = {restaurant:'Fill your table for less',retail:'Clear the shelves deal',service:'New customer special',grocery:'Fresh savings daily'};
+  return map[cat] || `Save with ${offer}`;
+}
+function shortTagline(desc, biz) {
+  if(desc && desc.length > 10) return desc.slice(0,55) + (desc.length > 55 ? '…' : '');
+  return `Exclusive deal from ${biz}`;
+}
+function guessDiscountType(offer) {
+  if(offer.includes('%')) return 'percent';
+  if(offer.match(/\$/)) return 'fixed';
+  if(offer.toLowerCase().includes('bogo')||offer.toLowerCase().includes('buy')) return 'bogo';
+  return 'fixed';
+}
+
+// ── JSON RENDER ──────────────────────────────────────
+function renderJSON(obj, indent=0) {
+  const pad = '  '.repeat(indent);
+  if(typeof obj === 'object' && !Array.isArray(obj)){
+    const entries = Object.entries(obj).map(([k,v]) => {
+      const vr = renderJSON(v, indent+1);
+      return `${pad}  <span class="json-key">"${k}"</span>: ${vr}`;
+    }).join(',\n');
+    return `<span class="json-brace">{</span>\n${entries}\n${pad}<span class="json-brace">}</span>`;
+  }
+  if(typeof obj === 'string') {
+    const cls = obj.startsWith('#') ? 'json-hex' : 'json-str';
+    return `<span class="${cls}">"${obj}"</span>`;
+  }
+  return `<span style="color:#93C5FD">${obj}</span>`;
+}
+function renderMeta(obj) {
+  return Object.entries(obj).map(([k,v]) =>
+    `<span class="json-key">${k.padEnd(16,' ')}</span> <span class="json-str">${v}</span>`
+  ).join('\n');
+}
+
+// ── ACTIONS ──────────────────────────────────────────
+function copyCode() {
+  if(!currentCoupon) return;
+  navigator.clipboard.writeText(currentCoupon.code).then(() => {
+    const btn = document.getElementById('btn-copy');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = '⎘ Copy Code', 1800);
+  });
+}
+
+function publishDeal() {
+  const btn = document.getElementById('btn-publish');
+  btn.textContent = '⏳ Publishing…';
+  btn.disabled = true;
+  setTimeout(() => {
+    btn.textContent = '✓ Deal Published!';
+    btn.style.background = '#10B981';
+    setTimeout(() => {
+      btn.textContent = '🚀 Publish Deal';
+      btn.style.background = '';
+      btn.disabled = false;
+    }, 3000);
+  }, 1400);
+}
+
+function downloadCoupon() {
+  // Simulate download by opening a data URL
+  const btn = event.currentTarget || document.querySelector('[onclick="downloadCoupon()"]');
+  const origText = btn ? btn.textContent : '';
+  if(btn){ btn.textContent = '⏳ Preparing…'; btn.disabled = true; }
+  setTimeout(() => {
+    if(btn){ btn.textContent = '✓ Downloaded!'; }
+    setTimeout(() => {
+      if(btn){ btn.textContent = origText; btn.disabled = false; }
+    }, 2000);
+  }, 900);
+}
+
+function shareLink() {
+  if(!currentCoupon) return;
+  const url = `https://pmmy.com/deals/${currentCoupon.code}`;
+  navigator.clipboard.writeText(url).then(() => {
+    const btn = event.currentTarget;
+    const orig = btn.textContent;
+    btn.textContent = '✓ Link Copied!';
+    setTimeout(() => btn.textContent = orig, 1800);
+  });
+}
+</script>
+</body>
+</html>

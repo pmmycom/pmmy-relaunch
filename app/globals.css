@@ -1078,6 +1078,89 @@
 /* ── ACTION CELL ──────────────────────────────────────── */
 .dash-action-cell { white-space:nowrap; }
 
+/* ── Create Deal — Coupon Engine ─────────────────────── */
+.cdeal-layout { display:grid; grid-template-columns:400px 1fr; border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+.cdeal-left { display:flex; flex-direction:column; border-right:1px solid var(--border); background:rgba(255,255,255,0.015); max-height:calc(100vh - 160px); }
+.cdeal-left-body { flex:1; overflow-y:auto; padding:20px; scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
+.cdeal-left-footer { padding:14px 20px; border-top:1px solid var(--border); flex-shrink:0; }
+.cdeal-right { overflow-y:auto; padding:24px; max-height:calc(100vh - 160px); }
+.cdeal-field { margin-bottom:15px; }
+.cdeal-label { font-size:0.67rem; font-weight:700; color:var(--teal-2); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:6px; display:block; }
+.cdeal-req { color:var(--amber); }
+.cdeal-ctrl { width:100%; background:rgba(255,255,255,0.04); border:1.5px solid var(--border); border-radius:8px; padding:9px 12px; font-size:0.82rem; color:var(--text); font-family:var(--font-dash,Sora,sans-serif); outline:none; transition:border 0.2s,box-shadow 0.2s; -webkit-appearance:none; }
+.cdeal-ctrl:focus { border-color:rgba(13,148,136,0.5); box-shadow:0 0 0 3px rgba(13,148,136,0.07); }
+.cdeal-ctrl::placeholder { color:var(--muted); }
+.cdeal-textarea { resize:vertical; min-height:64px; line-height:1.5; }
+.cdeal-cat-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.cdeal-cat-tile { background:rgba(255,255,255,0.03); border:1.5px solid var(--border); border-radius:8px; padding:9px 11px; cursor:pointer; display:flex; align-items:center; gap:9px; transition:all 0.15s; }
+.cdeal-cat-tile:hover { border-color:rgba(13,148,136,0.35); }
+.cdeal-cat-tile.sel { border-color:var(--teal); background:rgba(13,148,136,0.08); }
+.cdeal-cat-icon { font-size:1.25rem; flex-shrink:0; }
+.cdeal-cat-label { font-size:0.76rem; font-weight:700; color:var(--text); }
+.cdeal-cat-sub { font-size:0.62rem; color:var(--muted); }
+.cdeal-style-row { display:flex; gap:6px; }
+.cdeal-style-chip { flex:1; padding:8px 4px; border-radius:7px; border:1.5px solid var(--border); background:rgba(255,255,255,0.03); cursor:pointer; text-align:center; transition:all 0.15s; }
+.cdeal-style-chip:hover { border-color:rgba(13,148,136,0.35); }
+.cdeal-style-chip.sel { border-color:var(--teal); background:rgba(13,148,136,0.08); }
+.cdeal-style-icon { font-size:1.1rem; display:block; margin-bottom:2px; }
+.cdeal-style-name { font-size:0.67rem; font-weight:700; color:var(--text); }
+.cdeal-2col { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.cdeal-divider { height:1px; background:var(--border); margin:14px 0; }
+.cdeal-gen-btn { width:100%; background:var(--teal); color:#000; border:none; border-radius:10px; padding:13px; font-size:0.9rem; font-weight:900; cursor:pointer; font-family:var(--font-dash,Sora,sans-serif); transition:all 0.2s; display:flex; align-items:center; justify-content:center; gap:8px; }
+.cdeal-gen-btn:hover:not(:disabled) { background:var(--teal-2); transform:translateY(-1px); box-shadow:0 8px 28px rgba(13,148,136,0.3); }
+.cdeal-gen-btn:disabled { opacity:0.5; cursor:not-allowed; transform:none; }
+/* Empty state */
+.cdeal-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:60px 20px; min-height:320px; }
+.cdeal-empty-icon { font-size:3rem; animation:cdeal-float 3s ease-in-out infinite; }
+@keyframes cdeal-float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+.cdeal-empty-title { font-size:1.1rem; font-weight:800; color:var(--text); }
+.cdeal-empty-sub { font-size:0.8rem; color:var(--muted); max-width:260px; line-height:1.6; }
+.cdeal-hint { font-size:0.68rem; color:var(--teal-2); background:rgba(13,148,136,0.07); border:1px solid rgba(13,148,136,0.2); padding:7px 14px; border-radius:6px; font-family:monospace; }
+/* Processing animation */
+.cdeal-process { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:48px 20px; min-height:320px; }
+.cdeal-proc-title { font-size:0.68rem; color:var(--teal-2); text-transform:uppercase; letter-spacing:2px; margin-bottom:18px; font-family:monospace; }
+.cdeal-steps { width:100%; max-width:360px; }
+.cdeal-step { display:flex; align-items:flex-start; gap:12px; padding:9px 0; border-bottom:1px solid var(--border); opacity:0.2; transition:opacity 0.3s; }
+.cdeal-step.active { opacity:1; }
+.cdeal-step.done { opacity:0.5; }
+.cdeal-step-ico { width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:0.85rem; flex-shrink:0; background:rgba(255,255,255,0.04); border:1px solid var(--border); }
+.cdeal-step.active .cdeal-step-ico { background:rgba(13,148,136,0.1); border-color:rgba(13,148,136,0.4); }
+.cdeal-step-label { font-size:0.76rem; font-weight:700; color:var(--text); }
+.cdeal-step-detail { font-size:0.62rem; color:var(--muted); margin-top:2px; font-family:monospace; }
+.cdeal-step.active .cdeal-step-detail { color:var(--teal-2); }
+.cdeal-prog-wrap { width:100%; max-width:360px; margin-top:16px; height:3px; background:var(--border); border-radius:99px; overflow:hidden; }
+.cdeal-prog { height:100%; background:var(--teal); border-radius:99px; transition:width 0.4s ease; }
+/* Result header */
+.cdeal-res-hdr { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:14px; gap:10px; flex-wrap:wrap; }
+.cdeal-res-meta strong { font-size:0.85rem; font-weight:700; color:var(--text); }
+.cdeal-res-code { font-size:0.65rem; color:var(--muted); font-family:monospace; margin-top:3px; }
+.cdeal-res-acts { display:flex; gap:7px; flex-wrap:wrap; align-items:center; }
+.cdeal-btn-ghost { background:rgba(255,255,255,0.05); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 14px; font-size:0.76rem; font-weight:700; cursor:pointer; font-family:var(--font-dash,Sora,sans-serif); transition:all 0.15s; }
+.cdeal-btn-ghost:hover { border-color:var(--teal); color:var(--teal); }
+.cdeal-btn-pub { background:var(--teal); color:#000; border:none; border-radius:8px; padding:8px 18px; font-size:0.82rem; font-weight:900; cursor:pointer; font-family:var(--font-dash,Sora,sans-serif); transition:all 0.15s; display:flex; align-items:center; gap:6px; }
+.cdeal-btn-pub:hover:not(:disabled) { background:var(--teal-2); }
+.cdeal-btn-pub:disabled { opacity:0.5; cursor:not-allowed; }
+.cdeal-btn-pub.pub-ok { background:#10B981; color:#fff; }
+.cdeal-select-hint { font-size:0.7rem; color:var(--muted); margin-bottom:10px; }
+/* Template grid */
+.cdeal-tmpl-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:20px; }
+.cdeal-tmpl-wrap { border-radius:10px; overflow:hidden; cursor:pointer; border:2.5px solid transparent; transition:all 0.2s; position:relative; }
+.cdeal-tmpl-wrap:hover { transform:translateY(-2px); box-shadow:0 10px 32px rgba(0,0,0,0.4); }
+.cdeal-tmpl-wrap.sel { border-color:var(--teal); box-shadow:0 0 0 3px rgba(13,148,136,0.18); }
+.cdeal-sel-badge { position:absolute; top:7px; right:7px; background:var(--teal); color:#000; font-size:0.58rem; font-weight:900; padding:3px 7px; border-radius:20px; z-index:5; }
+.cdeal-large-lbl { font-size:0.7rem; color:var(--teal-2); margin-bottom:10px; font-family:monospace; text-align:center; }
+.cdeal-large-wrap { border-radius:14px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,0.5); max-width:420px; margin:0 auto; }
+/* Mobile */
+@media (max-width:900px) {
+  .cdeal-layout { grid-template-columns:1fr; }
+  .cdeal-left, .cdeal-right { max-height:none; }
+  .cdeal-left { border-right:none; border-bottom:1px solid var(--border); }
+  .cdeal-tmpl-grid { grid-template-columns:1fr; }
+}
+@media (max-width:600px) {
+  .cdeal-2col { grid-template-columns:1fr; }
+}
+
 /* ── MOBILE ───────────────────────────────────────────── */
 @media (max-width:900px) {
   .dash-sidebar { position:fixed; left:0; top:0; bottom:0; z-index:150; display:none; }
