@@ -685,12 +685,18 @@ type CatKey = 'restaurant' | 'retail' | 'service' | 'grocery';
 type TmplKey = 'bold' | 'minimal' | 'retro';
 
 const CD_HOURS = [
-  {v:null,l:'Always On'},{v:6,l:'6:00 AM'},{v:7,l:'7:00 AM'},{v:8,l:'8:00 AM'},{v:9,l:'9:00 AM'},
-  {v:10,l:'10:00 AM'},{v:11,l:'11:00 AM'},{v:12,l:'12:00 PM'},{v:13,l:'1:00 PM'},{v:14,l:'2:00 PM'},
-  {v:15,l:'3:00 PM'},{v:16,l:'4:00 PM'},{v:17,l:'5:00 PM'},{v:18,l:'6:00 PM'},{v:19,l:'7:00 PM'},{v:20,l:'8:00 PM'},
+  {v:null,l:'Always On'},
+  {v:0,l:'12:00 AM'},{v:1,l:'1:00 AM'},{v:2,l:'2:00 AM'},{v:3,l:'3:00 AM'},{v:4,l:'4:00 AM'},{v:5,l:'5:00 AM'},
+  {v:6,l:'6:00 AM'},{v:7,l:'7:00 AM'},{v:8,l:'8:00 AM'},{v:9,l:'9:00 AM'},{v:10,l:'10:00 AM'},{v:11,l:'11:00 AM'},
+  {v:12,l:'12:00 PM'},{v:13,l:'1:00 PM'},{v:14,l:'2:00 PM'},{v:15,l:'3:00 PM'},{v:16,l:'4:00 PM'},{v:17,l:'5:00 PM'},
+  {v:18,l:'6:00 PM'},{v:19,l:'7:00 PM'},{v:20,l:'8:00 PM'},{v:21,l:'9:00 PM'},{v:22,l:'10:00 PM'},{v:23,l:'11:00 PM'},
 ];
 const CD_PRESETS = [
-  {l:'🌅 Breakfast',s:6,e:11},{l:'☀️ Lunch',s:11,e:14},{l:'💤 Slow Hours',s:14,e:17},{l:'🌙 Dinner',s:17,e:21},
+  { l:'🌅 Breakfast Rush', s:6,  e:11, hint:'Early Bird combos, free coffee with entrée, loyalty stamps' },
+  { l:'☀️ Lunch Special',  s:11, e:15, hint:'$5 lunch deals, office catering discounts, Bring a Friend' },
+  { l:'💤 Slow Hours',     s:15, e:17, hint:'Happy hour trigger, 2-for-1 appetizers, dead hour auto-coupon' },
+  { l:'🌙 Dinner Service', s:17, e:22, hint:'Reservation incentives, family bundles, weekend specials' },
+  { l:'🌃 Late Night',     s:22, e:2,  hint:'Bar specials, late-night combos, last-call deals' },
 ];
 
 // ─── Real scannable QR code (pmmy.com/r/[CODE]) ────────────────
@@ -966,16 +972,30 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
             </div>
           </div>
           <div style={{ marginTop:12, display:'flex', gap:8, flexWrap:'wrap' }}>
-            {CD_PRESETS.map(p => (
-              <span key={p.l}
-                style={{ padding:'3px 10px', borderRadius:20, fontSize:'0.68rem', fontWeight:600, cursor:'pointer',
-                  background: timeStart === p.s && timeEnd === p.e ? 'rgba(13,148,136,0.1)' : 'rgba(5,15,30,0.07)',
-                  color: timeStart === p.s && timeEnd === p.e ? '#0D9488' : '#1E293B',
-                }}
-                onClick={() => { setTimeStart(p.s); setTimeEnd(p.e); }}
-              >{p.l}</span>
-            ))}
+            {CD_PRESETS.map(p => {
+              const active = timeStart === p.s && timeEnd === p.e;
+              return (
+                <span key={p.l}
+                  style={{ padding:'4px 12px', borderRadius:20, fontSize:'0.68rem', fontWeight:600, cursor:'pointer',
+                    background: active ? 'rgba(13,148,136,0.15)' : 'rgba(5,15,30,0.07)',
+                    color: active ? '#0D9488' : '#1E293B',
+                    border: `1.5px solid ${active ? '#0D9488' : 'transparent'}`,
+                    transition: 'all 0.15s',
+                  }}
+                  onClick={() => {
+                    setTimeStart(p.s);
+                    setTimeEnd(p.e);
+                    setDetails(p.hint);
+                  }}
+                >{p.l}</span>
+              );
+            })}
           </div>
+          {CD_PRESETS.find(p => p.s === timeStart && p.e === timeEnd) && (
+            <div style={{ marginTop:8, fontSize:'0.71rem', color:'#64748B', lineHeight:1.5, padding:'6px 10px', background:'rgba(13,148,136,0.06)', borderRadius:8, borderLeft:'3px solid #0D9488' }}>
+              💡 {CD_PRESETS.find(p => p.s === timeStart && p.e === timeEnd)!.hint}
+            </div>
+          )}
         </div>
 
         {/* Card 3: Expiry Date */}
