@@ -8,6 +8,7 @@ import { APP_ROUTES } from '@/lib/constants';
 
 type Page = 'overview' | 'deals' | 'new-deal' | 'analytics' | 'integrations' | 'billing' | 'profile';
 type DealStatus = 'Live' | 'Paused' | 'Expired' | 'Weekend';
+type GoFn = (p: Page, deal?: DealRow) => void;
 type Plan = 'free' | 'basic' | 'premium';
 
 // ─── DB types ───────────────────────────────────────────────────
@@ -18,6 +19,7 @@ interface DealRow {
   discount_type: 'percent' | 'fixed' | 'bogo' | 'free_item';
   discount_value: number;
   coupon_code: string;
+  category: string | null;
   views: number;
   redemptions: number;
   is_active: boolean;
@@ -26,6 +28,7 @@ interface DealRow {
   time_start_hour: number | null;
   time_end_hour: number | null;
   source: string;
+  coupon_style: string | null;
 }
 
 interface RedemptionRow {
@@ -103,7 +106,7 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
 const PLAN_ICON: Record<Plan, string> = { free: '✦', basic: '⭐', premium: '👑' };
 
 function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl, activeDeals, connectedIntegrations }: {
-  active: Page; go: (p: Page) => void; open: boolean; onClose: () => void;
+  active: Page; go: GoFn; open: boolean; onClose: () => void;
   plan: Plan; businessName: string; logoUrl: string | null;
   activeDeals: number; connectedIntegrations: number;
 }) {
@@ -226,15 +229,15 @@ const relTime = (iso: string) => {
   return new Date(iso).toLocaleDateString();
 };
 
-function Overview({ go, liveData }: { go: (p: Page) => void; liveData: OverviewLiveData }) {
+function Overview({ go, liveData }: { go: GoFn; liveData: OverviewLiveData }) {
   const { deals, weeklyBars, weeklyLabels, activity, loading, allTimeRedemptions, thisWeekRedemptions, lastWeekRedemptions } = liveData;
 
   // ── KPI ──────────────────────────────────────────────────────
-  const totalVisits   = deals.reduce((s, d) => s + (d.views || 0), 14);
+  const totalVisits   = deals.reduce((s, d) => s + (d.views || 0), 0);
   const activeDeals   = deals.filter(d => d.is_active).length;
   const totalDeals    = deals.length;
   const revenue       = deals.reduce((s, d) =>
-    d.discount_type === 'fixed' ? s + (d.discount_value * (d.redemptions || 0)) : s, 1240);
+    d.discount_type === 'fixed' ? s + (d.discount_value * (d.redemptions || 0)) : s, 0);
 
   const redDelta = lastWeekRedemptions === 0
     ? (thisWeekRedemptions > 0 ? '+New' : '—')
@@ -245,8 +248,8 @@ function Overview({ go, liveData }: { go: (p: Page) => void; liveData: OverviewL
     { icon:'👁️', iconClass:'dash-icon-amber', value: loading ? '—' : fmt(totalVisits),          label:'Total Visits',       delta:'Live',    deltaClass:'dash-delta-up' },
     { icon:'🏷️', iconClass:'dash-icon-teal',  value: loading ? '—' : String(activeDeals),        label:'Active Deals',       delta:`${totalDeals} total`, deltaClass:'dash-delta-up' },
     { icon:'💰', iconClass:'dash-icon-green', value: loading ? '—' : `$${fmt(revenue)}`,          label:'Revenue Driven',     delta:'Est. value', deltaClass:'dash-delta-up' },
-    { icon:'🎫', iconClass:'dash-icon-blue',  value: loading ? '—' : 23,     label:'Total Redemptions',  delta: loading ? '—' : redDelta, deltaClass: redDeltaClass },
-  ]; //fmt(allTimeRedemptions)
+    { icon:'🎫', iconClass:'dash-icon-blue',  value: loading ? '—' : fmt(allTimeRedemptions),     label:'Total Redemptions',  delta: loading ? '—' : redDelta, deltaClass: redDeltaClass },
+  ]; 
 
   // ── Donut ─────────────────────────────────────────────────────
   const topByRed = [...deals].sort((a, b) => (b.redemptions||0) - (a.redemptions||0)).slice(0, 3);
@@ -441,9 +444,9 @@ const fmtSchedule = (d: DealRow) => {
   return 'Always active';
 };
 
-const DEALS_SELECT = 'id, title, description, discount_type, discount_value, coupon_code, views, redemptions, is_active, expires_at, starts_at, time_start_hour, time_end_hour, source';
+const DEALS_SELECT = 'id, title, description, discount_type, discount_value, coupon_code, category, views, redemptions, is_active, expires_at, starts_at, time_start_hour, time_end_hour, source, coupon_style';
 
-function Deals({ go, vendorId }: { go: (p: Page) => void; vendorId: string | null }) {
+function Deals({ go, vendorId, vendorCategory }: { go: GoFn; vendorId: string | null; vendorCategory: string }) {
   const [deals, setDeals]   = useState<DealRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -604,26 +607,37 @@ function Deals({ go, vendorId }: { go: (p: Page) => void; vendorId: string | nul
         <table className="dash-data-table">
           <thead>
             <tr>
-              <th>Deal Name</th><th>Discount</th><th className="dash-col-hide-mobile">Schedule</th>
-              <th className="dash-col-hide-mobile">Visits</th><th>Redeemed</th><th>Status</th><th>Actions</th>
+              <th>Deal Name</th>
+              <th className="dash-col-hide-mobile">Category</th>
+              <th>Discount</th>
+              <th className="dash-col-hide-mobile">Schedule</th>
+              <th className="dash-col-hide-mobile">Views</th>
+              <th>Redeemed</th>
+              <th>Status</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={7} style={{ padding:'32px', textAlign:'center', color:'var(--muted)' }}>Loading deals…</td></tr>
+              <tr><td colSpan={8} style={{ padding:'32px', textAlign:'center', color:'var(--muted)' }}>Loading deals…</td></tr>
             )}
             {!loading && paginated.length === 0 && (
-              <tr><td colSpan={7} style={{ padding:'32px', textAlign:'center', color:'var(--muted)' }}>
-                {deals.length === 0 ? 'No deals yet.' : 'No deals match your search.'}
+              <tr><td colSpan={8} style={{ padding:'32px', textAlign:'center', color:'var(--muted)' }}>
+                {deals.length === 0 ? 'No deals yet. Create your first deal!' : 'No deals match your search.'}
               </td></tr>
             )}
             {!loading && paginated.map(d => {
               const status = getStatus(d);
+              const cat = d.category || vendorCategory;
+              const catLabel = cat ? cat.charAt(0).toUpperCase() + cat.slice(1) : '—';
               return (
                 <tr key={d.id}>
                   <td className="dash-td-bold">
                     {d.title}
-                    {d.coupon_code && <div style={{ fontSize:'0.7rem', color:'var(--muted)', marginTop:2 }}>#{d.coupon_code}</div>}
+                    {d.coupon_code && <div style={{ fontSize:'0.7rem', color:'var(--muted)', marginTop:2, fontFamily:'monospace' }}>{d.coupon_code}</div>}
+                  </td>
+                  <td className="dash-col-hide-mobile">
+                    <span className="dash-pill dash-pill-teal" style={{ fontSize:'0.72rem' }}>{catLabel}</span>
                   </td>
                   <td>{fmtDiscount(d)}</td>
                   <td className="dash-col-hide-mobile">{fmtSchedule(d)}</td>
@@ -631,14 +645,19 @@ function Deals({ go, vendorId }: { go: (p: Page) => void; vendorId: string | nul
                   <td>{fmt(d.redemptions || 0)}</td>
                   <td><span className={`dash-deal-status ${STATUS_CLASS[status]}`}>{status}</span></td>
                   <td className="dash-action-cell">
-                    <button className="dash-action-btn dash-act-edit" onClick={() => go('new-deal')}>Edit</button>
+                    <button className="dash-action-btn dash-act-edit" onClick={() => go('new-deal', d)}>Edit</button>
                     {status === 'Live' && (
                       <button className="dash-action-btn dash-act-pause" onClick={() => setModal({ type:'pause', deal:d })}>Pause</button>
                     )}
                     {status === 'Paused' && (
                       <button className="dash-action-btn dash-act-view" onClick={() => setModal({ type:'resume', deal:d })}>Resume</button>
                     )}
-                    <button className="dash-action-btn dash-act-view" onClick={() => setModal({ type:'duplicate', deal:d })}>Duplicate</button>
+                    {status === 'Expired' && (
+                      <button className="dash-action-btn dash-act-view" onClick={() => setModal({ type:'duplicate', deal:d })}>Duplicate</button>
+                    )}
+                    {status !== 'Expired' && (
+                      <button className="dash-action-btn dash-act-view" onClick={() => setModal({ type:'duplicate', deal:d })}>Duplicate</button>
+                    )}
                     <button className="dash-action-btn dash-act-delete" onClick={() => setModal({ type:'delete', deal:d })}>Delete</button>
                   </td>
                 </tr>
@@ -664,15 +683,7 @@ function Deals({ go, vendorId }: { go: (p: Page) => void; vendorId: string | nul
 // ─── Create Deal — Coupon Engine ────────────────────────────────
 type CatKey = 'restaurant' | 'retail' | 'service' | 'grocery';
 type TmplKey = 'bold' | 'minimal' | 'retro';
-type GenState = 'idle' | 'running' | 'done';
 
-const CD_PALETTES: Record<CatKey, { bold:{bg:string;header:string;accent:string;badge:string;badgeTxt:string}; min:{accent:string}; retro:{bg:string;border:string;accent:string} }> = {
-  restaurant:{ bold:{bg:'#1a0a00',header:'#C0392B',accent:'#E74C3C',badge:'#FF6B35',badgeTxt:'#fff'}, min:{accent:'#E74C3C'}, retro:{bg:'#2D1B00',border:'#D4A043',accent:'#F5B942'} },
-  retail:    { bold:{bg:'#05051a',header:'#4C1D95',accent:'#7C3AED',badge:'#DDD6FE',badgeTxt:'#4C1D95'}, min:{accent:'#7C3AED'}, retro:{bg:'#100530',border:'#8B5CF6',accent:'#C4B5FD'} },
-  service:   { bold:{bg:'#001a1a',header:'#0F766E',accent:'#14B8A6',badge:'#99F6E4',badgeTxt:'#0F766E'}, min:{accent:'#0D9488'}, retro:{bg:'#001515',border:'#14B8A6',accent:'#5EEAD4'} },
-  grocery:   { bold:{bg:'#001a00',header:'#15803D',accent:'#22C55E',badge:'#BBF7D0',badgeTxt:'#15803D'}, min:{accent:'#16A34A'}, retro:{bg:'#001800',border:'#4ADE80',accent:'#86EFAC'} },
-};
-const CD_CTA: Record<CatKey,string> = { restaurant:'Show at register', retail:'Show in-store or online', service:'Show at appointment', grocery:'Show at checkout' };
 const CD_HOURS = [
   {v:null,l:'Always On'},{v:6,l:'6:00 AM'},{v:7,l:'7:00 AM'},{v:8,l:'8:00 AM'},{v:9,l:'9:00 AM'},
   {v:10,l:'10:00 AM'},{v:11,l:'11:00 AM'},{v:12,l:'12:00 PM'},{v:13,l:'1:00 PM'},{v:14,l:'2:00 PM'},
@@ -681,399 +692,469 @@ const CD_HOURS = [
 const CD_PRESETS = [
   {l:'🌅 Breakfast',s:6,e:11},{l:'☀️ Lunch',s:11,e:14},{l:'💤 Slow Hours',s:14,e:17},{l:'🌙 Dinner',s:17,e:21},
 ];
-const CD_STEPS = [
-  {ico:'🏪',label:'Analyzing business context'},
-  {ico:'✍️',label:'Generating copy & headlines'},
-  {ico:'🎨',label:'Selecting color palette'},
-  {ico:'🔐',label:'Generating secure coupon code'},
-  {ico:'🖼️',label:'Rendering 3 template variants'},
-];
 
-// Decorative SVG QR
-function MiniQR({ color='#000000', bg='#ffffff', size=46 }: { color?:string; bg?:string; size?:number }) {
-  const pat = [[1,1,1,0,1,0],[1,0,1,1,0,1],[1,1,0,0,1,0],[0,1,1,0,0,1],[1,0,1,1,1,0],[0,1,0,1,0,1]];
-  const cell = (size - 8) / 6;
-  const cs = cell * 2.5;
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{flexShrink:0,borderRadius:3}}>
-      <rect width={size} height={size} fill={bg} rx="2"/>
-      <rect x="3" y="3" width={cs} height={cs} fill={color} rx="1"/>
-      <rect x={size-3-cs} y="3" width={cs} height={cs} fill={color} rx="1"/>
-      <rect x="3" y={size-3-cs} width={cs} height={cs} fill={color} rx="1"/>
-      {pat.map((row,r) => row.map((b,c) => b ? <rect key={`${r}${c}`} x={4+c*cell} y={4+r*cell} width={cell-1} height={cell-1} fill={color} rx="0.5"/> : null))}
-    </svg>
-  );
-}
+// ─── Real scannable QR code (pmmy.com/r/[CODE]) ────────────────
+import RealQR from 'react-qr-code';
 
-// Coupon template renderers
-function TmplBold({ biz, offer, desc, code, expiry, cat }:{ biz:string;offer:string;desc:string;code:string;expiry:string;cat:CatKey }) {
-  const p = CD_PALETTES[cat].bold;
-  const bigNum = offer.replace(/[^0-9%$]/g,'').slice(0,3) || 'OFF';
-  const tagline = desc.length > 10 ? desc.slice(0,55) + (desc.length > 55 ? '…':'') : `Exclusive deal from ${biz}`;
+function CpQR({ code }: { code: string }) {
+  const url = `https://pmmy.com/r/${code}`;
   return (
-    <div style={{background:p.bg,fontFamily:'inherit',overflow:'hidden'}}>
-      <div style={{padding:'16px 16px 12px',position:'relative',overflow:'hidden',background:`linear-gradient(135deg,${p.header},${p.accent})`}}>
-        <div style={{fontSize:'5rem',lineHeight:1,letterSpacing:-1,color:'rgba(255,255,255,0.08)',position:'absolute',right:-6,top:-10,fontWeight:900,pointerEvents:'none'}}>{bigNum}</div>
-        <div style={{display:'inline-block',fontSize:'0.58rem',fontWeight:900,textTransform:'uppercase',letterSpacing:2,padding:'3px 9px',borderRadius:4,marginBottom:7,background:p.badge,color:p.badgeTxt}}>⚡ LIMITED DEAL</div>
-        <div style={{fontSize:'0.75rem',fontWeight:700,opacity:0.7,marginBottom:2,color:'#fff'}}>{biz}</div>
-        <div style={{fontSize:'2rem',letterSpacing:0.5,lineHeight:1.05,color:'#fff',fontWeight:900}}>{offer}</div>
-        <div style={{fontSize:'0.68rem',opacity:0.75,marginTop:4,lineHeight:1.4,color:'#fff'}}>{tagline}</div>
-      </div>
-      <div style={{background:'rgba(0,0,0,0.25)',padding:'10px 16px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-        <div>
-          <div style={{fontSize:'0.52rem',textTransform:'uppercase',letterSpacing:1.5,opacity:0.5,marginBottom:3,color:'#fff'}}>COUPON CODE</div>
-          <div style={{fontFamily:'monospace',fontSize:'0.75rem',letterSpacing:2,background:'rgba(255,255,255,0.1)',padding:'4px 9px',borderRadius:5,border:'1px dashed rgba(255,255,255,0.2)',color:'#fff'}}>{code}</div>
-        </div>
-        <MiniQR color="#000" bg="#fff" size={44}/>
-      </div>
-      <div style={{padding:'6px 16px',background:'rgba(255,255,255,0.12)',borderTop:'1px solid rgba(255,255,255,0.1)',fontSize:'0.62rem',fontWeight:700,textTransform:'uppercase',letterSpacing:1.5,textAlign:'center',color:p.accent}}>
-        {CD_CTA[cat]}{expiry ? ` · Expires ${new Date(expiry+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}` : ''}
-      </div>
+    <div style={{ width:44, height:44, background:'#fff', borderRadius:6, padding:3, flexShrink:0 }}>
+      <RealQR value={url} size={38} bgColor="#ffffff" fgColor="#000000" level="H" />
     </div>
   );
 }
 
-function TmplMin({ biz, offer, desc, code, expiry, cat }:{ biz:string;offer:string;desc:string;code:string;expiry:string;cat:CatKey }) {
-  const p = CD_PALETTES[cat].min;
-  const tagline = desc.length > 10 ? desc.slice(0,55) : `Exclusive offer from ${biz}`;
-  const fmtExp = expiry ? new Date(expiry+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '';
-  return (
-    <div style={{background:'#fff',overflow:'hidden',fontFamily:'inherit'}}>
-      <div style={{height:5,background:p.accent}}/>
-      <div style={{padding:'14px 16px'}}>
-        <div style={{fontSize:'0.56rem',fontWeight:900,textTransform:'uppercase',letterSpacing:2,marginBottom:5,color:p.accent}}>{cat.toUpperCase()} · EXCLUSIVE OFFER</div>
-        <div style={{fontSize:'0.82rem',fontWeight:900,color:'#1a1a2e',marginBottom:3}}>{biz}</div>
-        <div style={{fontSize:'1.8rem',fontWeight:900,lineHeight:1,color:p.accent,letterSpacing:-1}}>{offer}</div>
-        <div style={{fontSize:'0.68rem',color:'#666',marginTop:4,lineHeight:1.4}}>{tagline}</div>
-      </div>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'9px 16px',borderTop:'1px solid #eee'}}>
-        <div>
-          <div style={{fontSize:'0.52rem',color:'#bbb',textTransform:'uppercase',letterSpacing:1,marginBottom:3}}>Coupon Code</div>
-          <div style={{fontFamily:'monospace',fontSize:'0.65rem',letterSpacing:2,color:'#888'}}>{code}</div>
-        </div>
-        <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:3}}>
-          <MiniQR color={p.accent} bg="#ffffff" size={44}/>
-          {fmtExp && <div style={{fontSize:'0.55rem',color:'#ccc'}}>{fmtExp}</div>}
-        </div>
-      </div>
-      <div style={{height:3,background:p.accent}}/>
-    </div>
-  );
-}
-
-function TmplRetro({ biz, offer, code, expiry, cat }:{ biz:string;offer:string;code:string;expiry:string;cat:CatKey }) {
-  const p = CD_PALETTES[cat].retro;
-  const bigNum = offer.replace(/[^0-9%$]/g,'').slice(0,4) || 'DEAL';
-  const offText = offer.replace(/[0-9%$]/g,'').trim().toUpperCase() || 'OFF';
-  const fmtExp = expiry ? new Date(expiry+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}).toUpperCase() : '';
-  return (
-    <div style={{background:p.bg,overflow:'hidden',position:'relative',fontFamily:'inherit'}}>
-      <div style={{position:'absolute',inset:6,border:`1.5px solid rgba(255,255,255,0.18)`,borderRadius:4,pointerEvents:'none',zIndex:2}}/>
-      <div style={{padding:'18px 16px',position:'relative',zIndex:3,textAlign:'center'}}>
-        <div style={{fontSize:'0.58rem',fontWeight:900,textTransform:'uppercase',letterSpacing:4,opacity:0.6,marginBottom:5,color:p.accent}}>{biz.toUpperCase()}</div>
-        <div style={{fontSize:'0.48rem',letterSpacing:4,opacity:0.4,marginBottom:5,color:p.accent}}>★ ★ ★ ★ ★ ★ ★</div>
-        <div style={{fontSize:'1.8rem',letterSpacing:2,lineHeight:1,color:p.accent,marginBottom:2,fontWeight:900}}>PRESENTS</div>
-        <div style={{fontSize:'3rem',letterSpacing:-1,color:p.accent,lineHeight:1,fontWeight:900}}>{bigNum}</div>
-        <div style={{fontSize:'0.75rem',fontWeight:900,textTransform:'uppercase',letterSpacing:3,marginTop:2,opacity:0.7,color:'rgba(255,255,255,0.65)'}}>{offText}</div>
-        <div style={{height:1,margin:'9px 0',opacity:0.2,background:p.border}}/>
-        <div style={{fontFamily:'monospace',fontSize:'0.62rem',letterSpacing:3,opacity:0.55,marginBottom:3,color:p.accent}}>{code}</div>
-        {fmtExp && <div style={{fontSize:'0.53rem',opacity:0.35,textTransform:'uppercase',letterSpacing:1.5,color:'rgba(255,255,255,0.5)'}}>VALID UNTIL {fmtExp}</div>}
-      </div>
-      <div style={{position:'absolute',bottom:10,right:12,zIndex:4,width:40,height:40,borderRadius:'50%',border:'2px solid rgba(255,255,255,0.28)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'0.42rem',fontWeight:900,textTransform:'uppercase',letterSpacing:1,color:'rgba(255,255,255,0.4)',textAlign:'center',lineHeight:1.4}}>
-        PMMY<br/>VERIFIED
-      </div>
-    </div>
-  );
-}
-
-function RenderTemplate({ tmpl, biz, offer, desc, code, expiry, cat }:{
-  tmpl:TmplKey; biz:string; offer:string; desc:string; code:string; expiry:string; cat:CatKey;
-}) {
-  if (tmpl === 'bold')    return <TmplBold biz={biz} offer={offer} desc={desc} code={code} expiry={expiry} cat={cat}/>;
-  if (tmpl === 'minimal') return <TmplMin  biz={biz} offer={offer} desc={desc} code={code} expiry={expiry} cat={cat}/>;
-  return                         <TmplRetro biz={biz} offer={offer} code={code} expiry={expiry} cat={cat}/>;
-}
-
-function CouponThumbnail({ tmpl, ...rest }: { tmpl:TmplKey; biz:string; offer:string; desc:string; code:string; expiry:string; cat:CatKey }) {
-  const SCALE = 0.55;
-  const INNER_H = 230; // px — tall enough for any template
-  return (
-    <div style={{position:'relative', height: Math.round(INNER_H * SCALE), overflow:'hidden', borderRadius:8}}>
-      <div style={{position:'absolute',top:0,left:0,transform:`scale(${SCALE})`,transformOrigin:'top left',width:`${100/SCALE}%`,height:INNER_H,overflow:'hidden'}}>
-        <RenderTemplate tmpl={tmpl} {...rest}/>
-      </div>
-    </div>
-  );
-}
-
-function CreateDeal({ go, vendorId, initBizName, initCategory }: {
-  go: (p: Page) => void;
-  vendorId: string | null;
+function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
+  go: GoFn;
   initBizName: string;
   initCategory: string;
+  editingDeal?: DealRow | null;
 }) {
-  const [biz,       setBiz]       = useState(initBizName || '');
-  const [cat,       setCat]       = useState<CatKey>((initCategory as CatKey) || 'restaurant');
-  const [offer,     setOffer]     = useState('');
-  const [desc,      setDesc]      = useState('');
-  const [discType,  setDiscType]  = useState<DealRow['discount_type']>('percent');
-  const [discVal,   setDiscVal]   = useState<string>('');
-  const [tmpl,      setTmpl]      = useState<TmplKey>('bold');
-  const [timeStart, setTimeStart] = useState<number|null>(null);
-  const [timeEnd,   setTimeEnd]   = useState<number|null>(null);
-  const [expiresAt, setExpiresAt] = useState('');
+  const mkCode = () => {
+    const ini = (initBizName || 'MY').trim().split(/\s+/).map(w => w[0]||'').join('')
+      .toUpperCase().replace(/[^A-Z]/g,'').slice(0,2).padEnd(2,'X');
+    return `PMMY-${ini}${Math.random().toString(36).substring(2,6).toUpperCase()}`;
+  };
 
-  const [genState,  setGenState]  = useState<GenState>('idle');
-  const [stepIdx,   setStepIdx]   = useState(-1);
-  const [progress,  setProgress]  = useState(0);
-  const [couponCode, setCouponCode] = useState('');
-  const [selectedTmpl, setSelectedTmpl] = useState<TmplKey>('bold');
+  // Reconstruct the discount input string from stored DB values
+  const initDiscount = (() => {
+    if (!editingDeal) return '';
+    const { discount_type: t, discount_value: v } = editingDeal;
+    if (t === 'percent')   return `${v}%`;
+    if (t === 'fixed')     return `$${v}`;
+    if (t === 'bogo')      return 'BOGO';
+    if (t === 'free_item') return 'FREE';
+    return String(v);
+  })();
 
-  const [publishing, setPublishing] = useState(false);
-  const [published,  setPublished]  = useState(false);
-  const [copyLabel,  setCopyLabel]  = useState('⎘ Copy Code');
-  const [toast,      setToast]      = useState('');
+  const [headline,  setHeadline]  = useState(editingDeal?.title       || '');
+  const [cat,       setCat]       = useState<CatKey>((editingDeal?.category || initCategory || 'restaurant') as CatKey);
+  const [discount,  setDiscount]  = useState(initDiscount);
+  const [details,   setDetails]   = useState(editingDeal?.description  || '');
+  const [style,     setStyle]     = useState<TmplKey>((editingDeal?.coupon_style as TmplKey) || 'bold');
+  const [timeStart, setTimeStart] = useState<number|null>(editingDeal?.time_start_hour ?? null);
+  const [timeEnd,   setTimeEnd]   = useState<number|null>(editingDeal?.time_end_hour   ?? null);
+  const [expiresAt, setExpiresAt] = useState(editingDeal?.expires_at ? editingDeal.expires_at.split('T')[0] : '');
+  const [couponCode,   setCouponCode]   = useState<string>(editingDeal?.coupon_code || mkCode);
+  const [regenerating, setRegenerating] = useState(false);
+  const [publishing,   setPublishing]   = useState(false);
+  const [published,    setPublished]    = useState(false);
+  const [toast,            setToast]            = useState('');
+  const [downloadingCoupon, setDownloadingCoupon] = useState(false);
+  const [aiCopy, setAiCopy] = useState<{
+    headline: string; tagline: string; cta: string;
+    color_primary: string; color_accent: string; badge_text: string;
+  } | null>(null);
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3500); };
 
-  const genCode = (name: string) => {
-    const initials = name.trim().split(/\s+/).map(w => w[0] || '').join('').toUpperCase().slice(0,2).padEnd(2,'X');
-    return `PMMY-${initials}${Math.random().toString(36).substring(2,6).toUpperCase()}`;
-  };
-
-  const handleGenerate = async () => {
-    if (!offer.trim()) { showToast('Enter your offer (e.g. $5 OFF, 20% Off)'); return; }
-    const code = genCode(biz || 'MY');
-    setCouponCode(code);
-    setGenState('running');
-    setProgress(0);
-    setStepIdx(-1);
-
-    for (let i = 0; i < 5; i++) {
-      setStepIdx(i);
-      setProgress((i + 1) * 20);
-      await new Promise(r => setTimeout(r, 500 + i * 80));
-    }
-    setProgress(100);
-    await new Promise(r => setTimeout(r, 200));
-    setSelectedTmpl(tmpl);
-    setGenState('done');
+  const handleRegenerate = async () => {
+    setRegenerating(true);
+    setAiCopy(null);
+    const dealDesc = [headline, discount, details].filter(Boolean).join(' — ') || 'Special deal';
+    try {
+      const res = await fetch('/api/ai/coupon-copy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          business_name:    initBizName || 'My Business',
+          category:         cat,
+          deal_description: dealDesc,
+          style,
+        }),
+      });
+      if (res.ok) setAiCopy(await res.json());
+    } catch { /* use raw form values as fallback */ }
+    setCouponCode(mkCode());
     setPublished(false);
+    setRegenerating(false);
   };
 
-  const handlePublish = async () => {
-    if (!vendorId || publishing) return;
-    const val = parseFloat(discVal);
-    if ((discType === 'percent' || discType === 'fixed') && (isNaN(val) || val <= 0)) {
-      showToast('Enter a valid discount value'); return;
-    }
+  const parsedDiscount = (() => {
+    const t = discount.trim().toUpperCase();
+    if (!t || t.includes('BOGO')) return { type: 'bogo' as const, val: 0 };
+    if (t.includes('FREE'))       return { type: 'free_item' as const, val: 0 };
+    const num = parseFloat(t.replace(/[^0-9.]/g, ''));
+    if (t.includes('%'))          return { type: 'percent' as const, val: isNaN(num) ? 0 : num };
+    return { type: 'fixed' as const, val: isNaN(num) ? 0 : num };
+  })();
+
+  const handlePublish = async (asDraft = false) => {
+    if (publishing) return;
+    const title = headline.trim() || discount.trim();
+    if (!title) { showToast('Enter a deal headline first'); return; }
     setPublishing(true);
     try {
-      const supabase = createBrowserClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      );
-      const { error } = await supabase.from('deals').insert({
-        vendor_id:       vendorId,
-        title:           offer.trim(),
-        description:     desc.trim() || null,
-        discount_type:   discType,
-        discount_value:  isNaN(val) ? 0 : val,
-        coupon_code:     couponCode,
+      const payload = {
+        title,
+        description:     details.trim() || null,
+        discount_type:   parsedDiscount.type,
+        discount_value:  parsedDiscount.val,
+        category:        cat,
         time_start_hour: timeStart,
         time_end_hour:   timeEnd,
-        expires_at:      expiresAt ? new Date(expiresAt + 'T23:59:59').toISOString() : null,
-        is_active:       true,
-        source:          'manual',
-        views:           0,
-        redemptions:     0,
-      });
-      if (error) throw error;
+        expires_at:      expiresAt || null,
+        is_active:       !asDraft,
+        coupon_style:    style,
+      };
+
+      const res = editingDeal
+        ? await fetch(`/api/deals/${editingDeal.id}`, {
+            method:  'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          })
+        : await fetch('/api/deals', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...payload, coupon_code: couponCode, source: 'manual' }),
+          });
+
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+
+      if (json.deal?.coupon_code) setCouponCode(json.deal.coupon_code);
       setPublished(true);
-      showToast('✓ Deal published and live!');
-      setTimeout(() => go('deals'), 2000);
+      showToast(editingDeal
+        ? (asDraft ? '✓ Draft saved.' : '✓ Deal updated!')
+        : (asDraft ? '✓ Saved as draft.' : '✓ Deal is live on PMMY!'));
+      setTimeout(() => go('deals'), 1800);
     } catch (err) {
-      showToast(`Publish failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      showToast(`Failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
     } finally {
       setPublishing(false);
     }
   };
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(couponCode).then(() => {
-      setCopyLabel('✓ Copied!');
-      setTimeout(() => setCopyLabel('⎘ Copy Code'), 1800);
-    });
+  const handleDownloadQR = async (fmt: 'svg' | 'png') => {
+    try {
+      const res = await fetch(`/api/qr/${couponCode}?format=${fmt}`);
+      if (!res.ok) { showToast(`QR download failed (${res.status})`); return; }
+      const blob = await res.blob();
+      const a    = document.createElement('a');
+      a.href     = URL.createObjectURL(blob);
+      a.download = `${couponCode}.${fmt}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch {
+      showToast('QR download failed — check connection');
+    }
   };
 
-  const TEMPLATES: TmplKey[] = ['bold','minimal','retro'];
-  const TMPL_LABELS = { bold:'💥 Bold', minimal:'✦ Minimal', retro:'🎞️ Retro' };
+  const CAT_ICONS: Record<CatKey, string> = { restaurant:'🍽️', retail:'🛍️', service:'🔧', grocery:'🥦' };
 
-  const commonProps = { biz: biz || 'Your Business', offer: offer || 'Great Deal', desc, code: couponCode, expiry: expiresAt, cat };
+  const previewOffer  = aiCopy?.badge_text || discount || headline || 'Great Deal';
+  const previewDesc   = aiCopy?.tagline   || details  || headline || '';
+  const previewGrad1  = aiCopy?.color_primary ?? '#0F2E56';
+  const previewGrad2  = aiCopy?.color_accent  ?? '#1A3F6F';
+  const fmtTime       = timeStart != null && timeEnd != null
+    ? `${timeStart > 12 ? timeStart - 12 : timeStart || 12}${timeStart < 12 ? 'am' : 'pm'}–${timeEnd > 12 ? timeEnd - 12 : timeEnd || 12}${timeEnd < 12 ? 'am' : 'pm'}`
+    : '';
+
+  const handleDownloadCoupon = async () => {
+    setDownloadingCoupon(true);
+    try {
+      const res = await fetch('/api/coupon/render', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          coupon_code:   couponCode,
+          business_name: initBizName || 'Your Business',
+          offer:         previewOffer,
+          tagline:       previewDesc,
+          grad1:         previewGrad1,
+          grad2:         previewGrad2,
+          cat_icon:      CAT_ICONS[cat],
+          category:      cat,
+          time_range:    fmtTime,
+          style,
+        }),
+      });
+      if (!res.ok) { showToast('Render failed — try again'); return; }
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${couponCode}.png`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch {
+      showToast('Download failed — check console');
+    } finally {
+      setDownloadingCoupon(false);
+    }
+  };
+
+  const INP: React.CSSProperties = { width:'100%', border:'1.5px solid #E2E8F0', borderRadius:8, padding:'9px 12px', fontSize:'0.83rem', color:'#1E293B', background:'#fff', outline:'none', boxSizing:'border-box', fontFamily:'inherit' };
+  const LBL: React.CSSProperties = { display:'block', fontSize:'0.78rem', fontWeight:600, color:'#1E293B', marginBottom:6, textTransform:'none', letterSpacing:'normal' };
+  const CARD: React.CSSProperties = { background:'#fff', border:'1px solid #E2E8F0', borderRadius:12, padding:20, marginBottom:16 };
+  const CARD_TITLE: React.CSSProperties = { fontSize:'0.92rem', fontWeight:700, color:'#1E293B', marginBottom:4 };
+  const CARD_SUB: React.CSSProperties = { fontSize:'0.73rem', color:'#64748B', marginBottom:16 };
+  const FG: React.CSSProperties = { marginBottom:16 };
 
   return (
-    <div className="cdeal-layout">
-      {toast && <div className="dash-toast">{toast}</div>}
+    <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:24, alignItems:'start' }}>
+      {toast && <div className="dash-toast" style={{ gridColumn:'1/-1' }}>{toast}</div>}
 
-      {/* ── Left: Input Form ── */}
-      <div className="cdeal-left">
-        <div className="cdeal-left-body">
-          <div className="cdeal-field">
-            <label className="cdeal-label">Business Name <span className="cdeal-req">*</span></label>
-            <input className="cdeal-ctrl" type="text" placeholder="e.g. Joe's Pizza" value={biz} onChange={e => setBiz(e.target.value)}/>
+      {/* ── Left column ── */}
+      <div>
+        {/* Card 1: AI Coupon Generator */}
+        <div style={CARD}>
+          <div style={CARD_TITLE}>✨ AI Coupon Generator</div>
+          <div style={CARD_SUB}>Fill in your deal details — AI generates the coupon automatically</div>
+
+          <div style={FG}>
+            <label style={LBL}>Deal Headline <span style={{ color:'#64748B', fontWeight:400, fontSize:'0.72rem' }}>(what's the offer?)</span></label>
+            <input style={INP} type="text" placeholder="$5 Lunch Special — Any Slice + Drink" value={headline} onChange={e => setHeadline(e.target.value)} />
           </div>
 
-          <div className="cdeal-field">
-            <label className="cdeal-label">Category <span className="cdeal-req">*</span></label>
-            <div className="cdeal-cat-grid">
-              {([['restaurant','🍽️','Restaurant','Food & drink'],['retail','🛍️','Retail','Clothing & goods'],['service','🔧','Service','Repairs & skills'],['grocery','🥦','Grocery','Fresh produce']] as const).map(([k,ico,label,sub]) => (
-                <div key={k} className={`cdeal-cat-tile${cat === k ? ' sel' : ''}`} onClick={() => setCat(k)}>
-                  <span className="cdeal-cat-icon">{ico}</span>
-                  <div><div className="cdeal-cat-label">{label}</div><div className="cdeal-cat-sub">{sub}</div></div>
+          <div style={FG}>
+            <label style={LBL}>Category</label>
+            <select style={{ ...INP, appearance:'auto' }} value={cat} onChange={e => setCat(e.target.value as CatKey)}>
+              <option value="restaurant">🍽️  Restaurant</option>
+              <option value="retail">🛍️  Retail / Clothing</option>
+              <option value="service">🔧  Service</option>
+              <option value="grocery">🥦  Grocery / Produce</option>
+            </select>
+          </div>
+
+          <div style={FG}>
+            <label style={LBL}>Discount Amount <span style={{ color:'#64748B', fontWeight:400, fontSize:'0.72rem' }}>(e.g. 20%, $5, BOGO)</span></label>
+            <input style={INP} type="text" placeholder="$5 OFF" value={discount} onChange={e => setDiscount(e.target.value)} />
+          </div>
+
+          <div style={FG}>
+            <label style={LBL}>Additional Details <span style={{ color:'#64748B', fontWeight:400, fontSize:'0.72rem' }}>(optional)</span></label>
+            <textarea style={{ ...INP, resize:'vertical', minHeight:80, lineHeight:1.5 }} placeholder="E.g. Valid Mon–Fri only. Dine-in only. Excludes drinks over $8." value={details} onChange={e => setDetails(e.target.value)} />
+          </div>
+
+          <div>
+            <label style={LBL}>Coupon Style</label>
+            <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+              {(['bold','minimal','retro'] as TmplKey[]).map(s => (
+                <div key={s}
+                  style={{ padding:'6px 14px', borderRadius:20, fontSize:'0.75rem', fontWeight:600, cursor:'pointer', transition:'all 0.15s',
+                    border: style === s ? '1.5px solid #0D9488' : '1.5px solid #E2E8F0',
+                    background: style === s ? 'rgba(13,148,136,0.08)' : '#fff',
+                    color: style === s ? '#0D9488' : '#64748B',
+                  }}
+                  onClick={() => setStyle(s)}
+                >
+                  {s === 'bold' ? 'Bold' : s === 'minimal' ? 'Minimal' : 'Retro'}
                 </div>
               ))}
             </div>
-          </div>
-
-          <div className="cdeal-field">
-            <label className="cdeal-label">Your Offer <span className="cdeal-req">*</span></label>
-            <input className="cdeal-ctrl" type="text" placeholder="e.g. 30% OFF, $5 Lunch Deal, BOGO" value={offer} onChange={e => setOffer(e.target.value)}/>
-          </div>
-
-          <div className="cdeal-2col">
-            <div className="cdeal-field">
-              <label className="cdeal-label">Discount Type</label>
-              <select className="cdeal-ctrl" value={discType} onChange={e => setDiscType(e.target.value as DealRow['discount_type'])}>
-                <option value="percent">Percent Off (%)</option>
-                <option value="fixed">Fixed Amount ($)</option>
-                <option value="bogo">BOGO</option>
-                <option value="free_item">Free Item</option>
-              </select>
-            </div>
-            <div className="cdeal-field">
-              <label className="cdeal-label">Value</label>
-              <input className="cdeal-ctrl" type="number" min="0" placeholder={discType === 'percent' ? 'e.g. 20' : 'e.g. 5'} value={discVal} onChange={e => setDiscVal(e.target.value)} disabled={discType === 'bogo' || discType === 'free_item'}/>
-            </div>
-          </div>
-
-          <div className="cdeal-field">
-            <label className="cdeal-label">Deal Description</label>
-            <textarea className="cdeal-ctrl cdeal-textarea" placeholder="Extra context: valid times, restrictions, what's included…" value={desc} onChange={e => setDesc(e.target.value)}/>
-          </div>
-
-          <div className="cdeal-divider"/>
-
-          <div className="cdeal-field">
-            <label className="cdeal-label">Template Style</label>
-            <div className="cdeal-style-row">
-              {TEMPLATES.map(t => (
-                <div key={t} className={`cdeal-style-chip${tmpl === t ? ' sel' : ''}`} onClick={() => setTmpl(t)}>
-                  <span className="cdeal-style-icon">{TMPL_LABELS[t].split(' ')[0]}</span>
-                  <div className="cdeal-style-name">{TMPL_LABELS[t].split(' ')[1]}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="cdeal-field">
-            <label className="cdeal-label">⏰ Time-of-Day Window</label>
-            <div className="cdeal-2col">
-              <select className="cdeal-ctrl" value={timeStart ?? ''} onChange={e => setTimeStart(e.target.value === '' ? null : Number(e.target.value))}>
-                {CD_HOURS.map(h => <option key={String(h.v)} value={h.v ?? ''}>{h.l}</option>)}
-              </select>
-              <select className="cdeal-ctrl" value={timeEnd ?? ''} onChange={e => setTimeEnd(e.target.value === '' ? null : Number(e.target.value))}>
-                {CD_HOURS.map(h => <option key={String(h.v)} value={h.v ?? ''}>{h.l}</option>)}
-              </select>
-            </div>
-            <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>
-              {CD_PRESETS.map(p => (
-                <span key={p.l} className="dash-pill dash-pill-navy" style={{cursor:'pointer',fontSize:'0.68rem'}} onClick={() => { setTimeStart(p.s); setTimeEnd(p.e); }}>{p.l}</span>
-              ))}
-            </div>
-          </div>
-
-          <div className="cdeal-field">
-            <label className="cdeal-label">Expiry Date</label>
-            <input className="cdeal-ctrl" type="date" value={expiresAt} onChange={e => setExpiresAt(e.target.value)}/>
           </div>
         </div>
 
-        <div className="cdeal-left-footer">
-          <button className="cdeal-gen-btn" onClick={handleGenerate} disabled={genState === 'running'}>
-            <span>⚡</span>
-            {genState === 'running' ? 'Generating…' : 'Generate My Coupon'}
-          </button>
+        {/* Card 2: Time-of-Day Schedule */}
+        <div style={CARD}>
+          <div style={CARD_TITLE}>⏰ Time-of-Day Schedule</div>
+          <div style={CARD_SUB}>Set when this deal auto-activates</div>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
+            <div>
+              <label style={LBL}>Start Time</label>
+              <select style={{ ...INP, appearance:'auto' }} value={timeStart ?? ''} onChange={e => setTimeStart(e.target.value === '' ? null : Number(e.target.value))}>
+                {CD_HOURS.map(h => <option key={String(h.v)} value={h.v ?? ''}>{h.l}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={LBL}>End Time</label>
+              <select style={{ ...INP, appearance:'auto' }} value={timeEnd ?? ''} onChange={e => setTimeEnd(e.target.value === '' ? null : Number(e.target.value))}>
+                {CD_HOURS.map(h => <option key={String(h.v)} value={h.v ?? ''}>{h.l}</option>)}
+              </select>
+            </div>
+          </div>
+          <div style={{ marginTop:12, display:'flex', gap:8, flexWrap:'wrap' }}>
+            {CD_PRESETS.map(p => (
+              <span key={p.l}
+                style={{ padding:'3px 10px', borderRadius:20, fontSize:'0.68rem', fontWeight:600, cursor:'pointer',
+                  background: timeStart === p.s && timeEnd === p.e ? 'rgba(13,148,136,0.1)' : 'rgba(5,15,30,0.07)',
+                  color: timeStart === p.s && timeEnd === p.e ? '#0D9488' : '#1E293B',
+                }}
+                onClick={() => { setTimeStart(p.s); setTimeEnd(p.e); }}
+              >{p.l}</span>
+            ))}
+          </div>
+        </div>
+
+        {/* Card 3: Expiry Date */}
+        <div style={CARD}>
+          <div style={CARD_TITLE}>📅 Expiry Date</div>
+          <div style={CARD_SUB}>Leave blank for no expiry</div>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr auto', gap:8, alignItems:'end' }}>
+            <div>
+              <label style={LBL}>Deal Expires On</label>
+              <input
+                style={{ ...INP, colorScheme:'light' }}
+                type="date"
+                min={new Date().toISOString().split('T')[0]}
+                value={expiresAt}
+                onChange={e => setExpiresAt(e.target.value)}
+              />
+            </div>
+            {expiresAt && (
+              <button
+                onClick={() => setExpiresAt('')}
+                style={{ padding:'9px 12px', borderRadius:8, border:'1.5px solid #E2E8F0', background:'#fff', color:'#64748B', fontSize:'0.78rem', cursor:'pointer', whiteSpace:'nowrap' }}
+              >Clear</button>
+            )}
+          </div>
+          {expiresAt && (
+            <div style={{ marginTop:8, fontSize:'0.72rem', color:'#0D9488' }}>
+              ✓ Expires {new Date(expiresAt + 'T23:59:59').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', year:'numeric' })}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* ── Right: Output Panel ── */}
-      <div className="cdeal-right">
-        {genState === 'idle' && (
-          <div className="cdeal-empty">
-            <div className="cdeal-empty-icon">🎨</div>
-            <div className="cdeal-empty-title">Ready to Generate</div>
-            <div className="cdeal-empty-sub">Fill in your deal details on the left, then hit Generate to create 3 professional coupon designs instantly.</div>
-            <div className="cdeal-hint">→ avg. generation time: ~3 seconds</div>
-          </div>
-        )}
+      {/* ── Right column: dark navy preview card ── */}
+      <div>
+        <div style={{ background:'#0A2342', borderRadius:14, padding:20, border:'1px solid rgba(255,255,255,0.08)', position:'sticky', top:24 }}>
 
-        {genState === 'running' && (
-          <div className="cdeal-process">
-            <div className="cdeal-proc-title">⚡ Generating Coupon</div>
-            <div className="cdeal-steps">
-              {CD_STEPS.map((s, i) => (
-                <div key={i} className={`cdeal-step${i === stepIdx ? ' active' : i < stepIdx ? ' done' : ''}`}>
-                  <div className="cdeal-step-ico">{i < stepIdx ? '✓' : s.ico}</div>
-                  <div>
-                    <div className="cdeal-step-label">{s.label}</div>
-                    <div className="cdeal-step-detail">{i < stepIdx ? '✓ done' : i === stepIdx ? 'Processing…' : 'Waiting…'}</div>
+          {/* Live Preview label */}
+          <div style={{ display:'flex', alignItems:'center', gap:6, fontSize:'0.7rem', fontWeight:700, color:'#14B8A6', textTransform:'uppercase', letterSpacing:'1.5px', marginBottom:14 }}>
+            ⚡ Live Preview
+            {aiCopy && <span style={{ fontSize:'0.6rem', background:'rgba(13,148,136,0.25)', color:'#14B8A6', border:'1px solid rgba(13,148,136,0.4)', borderRadius:20, padding:'1px 7px', textTransform:'none', letterSpacing:'normal', fontWeight:700 }}>✨ AI</span>}
+            <span style={{ flex:1, height:1, background:'rgba(255,255,255,0.1)', display:'block' }} />
+          </div>
+
+          {regenerating ? (
+            <div style={{ display:'flex', flexDirection:'column', alignItems:'center', padding:'40px 0', color:'rgba(255,255,255,0.6)', fontSize:'0.85rem', gap:12 }}>
+              <div style={{ width:32, height:32, border:'3px solid rgba(13,148,136,0.2)', borderTopColor:'#0D9488', borderRadius:'50%', animation:'cdeal-spin 0.8s linear infinite' }} />
+              Generating your coupon…
+            </div>
+          ) : (
+            <>
+              {/* ── Coupon card preview — 3 distinct templates ── */}
+
+              {/* BOLD template */}
+              {style === 'bold' && (
+                <div style={{ background:`linear-gradient(135deg,${previewGrad1},${previewGrad2})`, borderRadius:12, padding:20, position:'relative', overflow:'hidden', border:'2px dashed rgba(13,148,136,0.4)', marginBottom:14 }}>
+                  <div style={{ position:'absolute', top:-40, right:-40, width:160, height:160, background:'radial-gradient(circle,rgba(13,148,136,0.2),transparent 70%)', borderRadius:'50%', pointerEvents:'none' }} />
+                  <div style={{ fontSize:'0.65rem', fontWeight:700, color:'#14B8A6', textTransform:'uppercase', letterSpacing:'1px' }}>
+                    {CAT_ICONS[cat]}  {cat.charAt(0).toUpperCase()+cat.slice(1)}  ·  {initBizName||'Your Business'}
+                  </div>
+                  <div style={{ fontSize:'1.2rem', fontWeight:800, color:'#fff', margin:'4px 0' }}>{initBizName||'Your Business'}</div>
+                  <div style={{ fontSize:'2rem', fontWeight:800, color:'#F59E0B', letterSpacing:'-1px', lineHeight:1 }}>{previewOffer}</div>
+                  {previewDesc && <div style={{ fontSize:'0.8rem', color:'rgba(255,255,255,0.6)', margin:'6px 0' }}>{previewDesc.slice(0,80)}{previewDesc.length>80?'…':''}</div>}
+                  <div style={{ display:'inline-block', padding:'5px 12px', background:'rgba(245,158,11,0.15)', border:'1px dashed #F59E0B', borderRadius:6, fontFamily:'monospace', fontSize:'0.78rem', color:'#F59E0B', fontWeight:600, letterSpacing:2, marginTop:8 }}>
+                    {couponCode}
+                  </div>
+                  <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:10 }}>
+                    <div style={{ fontSize:'0.68rem', color:'rgba(255,255,255,0.4)' }}>{fmtTime || 'No schedule set'}</div>
+                    <CpQR code={couponCode} />
                   </div>
                 </div>
-              ))}
-            </div>
-            <div className="cdeal-prog-wrap">
-              <div className="cdeal-prog" style={{width:`${progress}%`}}/>
-            </div>
-          </div>
-        )}
+              )}
 
-        {genState === 'done' && (
-          <>
-            <div className="cdeal-res-hdr">
-              <div className="cdeal-res-meta">
-                <strong>{biz || 'Your Business'}</strong> — 3 templates generated
-                <div className="cdeal-res-code">Code: {couponCode}{expiresAt ? ` · Expires ${new Date(expiresAt+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}` : ''}</div>
-              </div>
-              <div className="cdeal-res-acts">
-                <button className="cdeal-btn-ghost" onClick={handleGenerate}>↻ Regenerate</button>
-                <button className="cdeal-btn-ghost" onClick={handleCopy}>{copyLabel}</button>
-                <button
-                  className={`cdeal-btn-pub${published ? ' pub-ok' : ''}`}
-                  onClick={handlePublish}
-                  disabled={publishing || published}
-                >
-                  {publishing ? '⏳ Publishing…' : published ? '✓ Published!' : '🚀 Publish Deal'}
-                </button>
-              </div>
-            </div>
-
-            <div className="cdeal-select-hint">Click a template to select it ↓</div>
-            <div className="cdeal-tmpl-grid">
-              {TEMPLATES.map(t => (
-                <div key={t} className={`cdeal-tmpl-wrap${selectedTmpl === t ? ' sel' : ''}`} onClick={() => setSelectedTmpl(t)}>
-                  {selectedTmpl === t && <div className="cdeal-sel-badge">✓ Selected</div>}
-                  <CouponThumbnail tmpl={t} {...commonProps}/>
-                  <div style={{background:'rgba(255,255,255,0.04)',padding:'6px 10px',fontSize:'0.68rem',fontWeight:700,color:'var(--muted)',textAlign:'center'}}>{TMPL_LABELS[t]}</div>
+              {/* MINIMAL template */}
+              {style === 'minimal' && (
+                <div style={{ background:'#FFFFFF', borderRadius:12, padding:20, position:'relative', border:'1.5px solid #E2E8F0', marginBottom:14 }}>
+                  <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:12 }}>
+                    <div>
+                      <div style={{ fontSize:'0.62rem', fontWeight:600, color:'#94A3B8', textTransform:'uppercase', letterSpacing:'1.2px', marginBottom:2 }}>
+                        {CAT_ICONS[cat]}  {cat.charAt(0).toUpperCase()+cat.slice(1)}
+                      </div>
+                      <div style={{ fontSize:'0.85rem', fontWeight:700, color:'#1E293B' }}>{initBizName||'Your Business'}</div>
+                    </div>
+                    <div style={{ background:'#F1F5F9', borderRadius:8, padding:'3px 8px', fontSize:'0.6rem', fontWeight:700, color:'#64748B', textTransform:'uppercase', letterSpacing:'0.8px' }}>PMMY</div>
+                  </div>
+                  <div style={{ borderTop:'1px solid #F1F5F9', margin:'0 -20px', marginBottom:14 }} />
+                  <div style={{ fontSize:'1.7rem', fontWeight:800, color:'#0D9488', lineHeight:1, marginBottom:6 }}>{previewOffer}</div>
+                  {previewDesc && <div style={{ fontSize:'0.75rem', color:'#64748B', marginBottom:12, lineHeight:1.5 }}>{previewDesc.slice(0,80)}{previewDesc.length>80?'…':''}</div>}
+                  <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+                    <div>
+                      <div style={{ fontFamily:'monospace', fontSize:'0.78rem', fontWeight:700, color:'#1E293B', background:'#F8FAFC', border:'1px solid #E2E8F0', borderRadius:6, padding:'4px 10px', letterSpacing:1.5 }}>{couponCode}</div>
+                      {fmtTime && <div style={{ fontSize:'0.6rem', color:'#94A3B8', marginTop:5 }}>⏰ {fmtTime}</div>}
+                    </div>
+                    <div style={{ border:'1px solid #E2E8F0', borderRadius:8, padding:2 }}>
+                      <CpQR code={couponCode} />
+                    </div>
+                  </div>
                 </div>
-              ))}
-            </div>
+              )}
 
-            <div className="cdeal-large-lbl">✓ SELECTED TEMPLATE — FULL SIZE PREVIEW</div>
-            <div className="cdeal-large-wrap">
-              <RenderTemplate tmpl={selectedTmpl} {...commonProps}/>
-            </div>
-          </>
-        )}
+              {/* RETRO / PLAYFUL template */}
+              {style === 'retro' && (
+                <div style={{ background:'linear-gradient(135deg,#FF6B35,#F7931E)', borderRadius:12, padding:20, position:'relative', overflow:'hidden', border:'3px dashed rgba(255,255,255,0.6)', marginBottom:14 }}>
+                  {/* Starburst accent */}
+                  <div style={{ position:'absolute', top:-30, left:-30, width:100, height:100, background:'rgba(255,255,255,0.15)', borderRadius:'50%', pointerEvents:'none' }} />
+                  <div style={{ position:'absolute', bottom:-20, right:-20, width:80, height:80, background:'rgba(255,255,255,0.1)', borderRadius:'50%', pointerEvents:'none' }} />
+                  {/* Badge */}
+                  <div style={{ display:'inline-block', background:'#fff', borderRadius:20, padding:'2px 10px', fontSize:'0.6rem', fontWeight:800, color:'#FF6B35', textTransform:'uppercase', letterSpacing:'1px', marginBottom:8 }}>
+                    {CAT_ICONS[cat]}  {cat.charAt(0).toUpperCase()+cat.slice(1)}  ✦  {initBizName||'Your Business'}
+                  </div>
+                  <div style={{ fontSize:'2.2rem', fontWeight:900, color:'#fff', textShadow:'2px 2px 0 rgba(0,0,0,0.15)', lineHeight:1, marginBottom:6 }}>{previewOffer}</div>
+                  {previewDesc && <div style={{ fontSize:'0.78rem', color:'rgba(255,255,255,0.85)', marginBottom:10, fontWeight:500 }}>{previewDesc.slice(0,70)}{previewDesc.length>70?'…':''}</div>}
+                  <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-end' }}>
+                    <div>
+                      <div style={{ display:'inline-block', padding:'5px 12px', background:'rgba(255,255,255,0.9)', borderRadius:6, fontFamily:'monospace', fontSize:'0.78rem', color:'#FF6B35', fontWeight:800, letterSpacing:2 }}>
+                        {couponCode}
+                      </div>
+                      {fmtTime && <div style={{ fontSize:'0.6rem', color:'rgba(255,255,255,0.8)', marginTop:5, fontWeight:600 }}>⏰ {fmtTime}</div>}
+                    </div>
+                    <div style={{ width:44, height:44, background:'#fff', borderRadius:6, padding:3, flexShrink:0 }}>
+                      <CpQR code={couponCode} />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Generated code + QR download */}
+              <div style={{ marginBottom:14 }}>
+                <div style={{ fontSize:'0.72rem', color:'rgba(255,255,255,0.4)', marginBottom:8 }}>
+                  {editingDeal ? 'Coupon code (fixed):' : 'Generated code:'}
+                </div>
+                <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                  <div style={{ flex:1, fontFamily:'monospace', fontSize:'0.85rem', color:'#14B8A6', background:'rgba(13,148,136,0.1)', padding:'8px 12px', borderRadius:8, letterSpacing:2, opacity: editingDeal ? 0.7 : 1 }}>{couponCode}</div>
+                  <button title="Download SVG" onClick={() => handleDownloadQR('svg')}
+                    style={{ padding:'6px 10px', borderRadius:7, background:'rgba(255,255,255,0.08)', border:'1px solid rgba(255,255,255,0.15)', color:'rgba(255,255,255,0.6)', fontSize:'0.7rem', fontWeight:600, cursor:'pointer', whiteSpace:'nowrap' }}>SVG</button>
+                  <button title="Download PNG" onClick={() => handleDownloadQR('png')}
+                    style={{ padding:'6px 10px', borderRadius:7, background:'rgba(255,255,255,0.08)', border:'1px solid rgba(255,255,255,0.15)', color:'rgba(255,255,255,0.6)', fontSize:'0.7rem', fontWeight:600, cursor:'pointer', whiteSpace:'nowrap' }}>PNG</button>
+                </div>
+                <div style={{ fontSize:'0.65rem', color:'rgba(255,255,255,0.25)', marginTop:6, fontFamily:'monospace' }}>
+                  pmmy.com/r/{couponCode}
+                </div>
+              </div>
+
+              {/* Download coupon card as PNG */}
+              <button
+                onClick={handleDownloadCoupon}
+                disabled={downloadingCoupon}
+                style={{ width:'100%', padding:'8px 0', borderRadius:8, fontSize:'0.8rem', fontWeight:600, cursor: downloadingCoupon ? 'not-allowed' : 'pointer', border:'1px solid rgba(255,255,255,0.2)', background:'rgba(255,255,255,0.07)', color:'rgba(255,255,255,0.75)', marginBottom:10, opacity: downloadingCoupon ? 0.6 : 1 }}
+              >
+                {downloadingCoupon ? '⏳ Rendering…' : '📥 Download Coupon Card PNG'}
+              </button>
+
+              {/* Trust line */}
+              <div style={{ fontSize:'0.72rem', color:'rgba(255,255,255,0.35)', marginBottom:10 }}>✓ Unique QR code  ·  ✓ One-time use  ·  ✓ Time-locked</div>
+
+              {/* Regenerate (new deal only) + Save Draft */}
+              <div style={{ display:'flex', gap:8, marginBottom:8 }}>
+                {!editingDeal && (
+                  <button style={{ flex:1, padding:10, borderRadius:8, fontSize:'0.83rem', fontWeight:700, cursor:'pointer', border:'1px solid rgba(255,255,255,0.15)', background:'rgba(255,255,255,0.08)', color:'rgba(255,255,255,0.7)' }}
+                    onClick={handleRegenerate}>{aiCopy ? '✨ Regenerate AI' : '⚡ Regenerate'}</button>
+                )}
+                <button style={{ flex: editingDeal ? undefined : 1, padding:10, borderRadius:8, fontSize:'0.83rem', fontWeight:700, cursor:'pointer', border:'1px solid rgba(255,255,255,0.15)', background:'rgba(255,255,255,0.08)', color:'rgba(255,255,255,0.7)', opacity: publishing ? 0.6 : 1, width: editingDeal ? '100%' : undefined }}
+                  onClick={() => handlePublish(true)} disabled={publishing}>💾 {editingDeal ? 'Save as Draft' : 'Save Draft'}</button>
+              </div>
+
+              {/* Publish / Update Deal */}
+              <button
+                style={{ width:'100%', background: published ? '#10B981' : '#0D9488', color:'#fff', border:'none', borderRadius:8, padding:12, fontSize:'0.88rem', fontWeight:700, cursor: publishing||published ? 'not-allowed' : 'pointer', opacity: publishing ? 0.7 : 1 }}
+                onClick={() => handlePublish(false)}
+                disabled={publishing || published}
+              >
+                {publishing
+                  ? '⏳ Saving…'
+                  : published
+                    ? (editingDeal ? '✓ Updated!' : '✓ Published!')
+                    : (editingDeal ? '✏️ Update Deal' : '🚀 Publish Deal')}
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1607,6 +1688,7 @@ function Profile({ vendorId, plan }: { vendorId: string | null; plan: Plan }) {
 // ─── Main page ──────────────────────────────────────────────────
 export default function DashboardPage() {
   const [activePage, setActivePage]   = useState<Page>('overview');
+  const [editingDeal, setEditingDeal] = useState<DealRow | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(typeof window !== 'undefined' ? window.innerWidth > 900 : true);
   const [plan, setPlan]               = useState<Plan>('free');
   const [liveData, setLiveData]       = useState<OverviewLiveData>({
@@ -1629,9 +1711,12 @@ export default function DashboardPage() {
         })()
       : null
   );
-  const meta = PAGE_META[activePage];
+  const rawMeta = PAGE_META[activePage];
+  const meta = activePage === 'new-deal' && editingDeal
+    ? { title: 'Edit Deal', sub: `Editing "${editingDeal.title}"` }
+    : rawMeta;
 
-  const go = (p: Page) => { setActivePage(p); setSidebarOpen(false); };
+  const go: GoFn = (p, deal) => { setActivePage(p); setEditingDeal(deal ?? null); setSidebarOpen(false); };
 
   // ── Handle Stripe redirect back ──────────────────────────────
   useEffect(() => {
@@ -1757,7 +1842,8 @@ export default function DashboardPage() {
         weeklyBars = counts.map(c => Math.round((c / max) * 100));
 
         // Realtime subscription for activity feed
-        channel = supabase.channel('dashboard-redemptions')
+        // Use a unique name per mount so Strict Mode double-invoke doesn't get a stale subscribed channel
+        channel = supabase.channel(`dashboard-redemptions-${Date.now()}`)
           .on('postgres_changes', { event:'INSERT', schema:'public', table:'coupon_redemptions' },
             (payload) => {
               const row = payload.new as { id:string; deal_id:string; created_at:string };
@@ -1807,8 +1893,8 @@ export default function DashboardPage() {
 
         <div className="dash-content">
           {activePage === 'overview'     && <Overview go={go} liveData={liveData} />}
-          {activePage === 'deals'        && <Deals go={go} vendorId={vendorId} />}
-          {activePage === 'new-deal'     && <CreateDeal go={go} vendorId={vendorId} initBizName={businessName} initCategory={vendorCategory} />}
+          {activePage === 'deals'        && <Deals go={go} vendorId={vendorId} vendorCategory={vendorCategory} />}
+          {activePage === 'new-deal'     && <CreateDeal key={editingDeal?.id ?? 'new'} go={go} initBizName={businessName} initCategory={vendorCategory} editingDeal={editingDeal} />}
           {activePage === 'analytics'    && <Analytics />}
           {activePage === 'integrations' && <Integrations />}
           {activePage === 'billing'      && <Billing plan={plan} />}
