@@ -876,7 +876,13 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
           style,
         }),
       });
-      if (!res.ok) { showToast('Render failed — try again'); return; }
+      if (!res.ok) {
+        let detail = '';
+        try { const j = await res.json(); detail = j.detail || j.error || ''; } catch { /* ignore */ }
+        showToast(`Render failed — ${detail || 'try again'}`);
+        console.error('[coupon/render]', res.status, detail);
+        return;
+      }
       const blob = await res.blob();
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);

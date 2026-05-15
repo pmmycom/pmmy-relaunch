@@ -209,18 +209,37 @@ export async function POST(request: NextRequest) {
   const puppeteer = (await import('puppeteer-core')).default;
 
   let executablePath: string;
-  let launchArgs: string[] = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'];
+  let launchArgs: string[] = [
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-dev-shm-usage',
+    '--disable-gpu',
+    '--disable-extensions',
+    '--single-process',
+  ];
 
-  if (process.env.NODE_ENV === 'production') {
-    const chromium = (await import('@sparticuz/chromium')).default;
-    executablePath = await chromium.executablePath();
-    launchArgs = [...chromium.args, ...launchArgs];
-  } else {
-    executablePath = process.env.CHROME_EXECUTABLE_PATH
-      || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+  try {
+    if (process.env.NODE_ENV === 'production') {
+      const chromium = (await import('@sparticuz/chromium')).default;
+      chromium.setGraphicsMode = false;
+      executablePath = await chromium.executablePath();
+      launchArgs = [...chromium.args, ...launchArgs];
+    } else {
+      executablePath = process.env.CHROME_EXECUTABLE_PATH
+        || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+    }
+  } catch (err) {
+    console.error('[coupon/render] chromium setup error:', err);
+    return NextResponse.json({ error: 'Chromium setup failed', detail: String(err) }, { status: 500 });
   }
 
-  const browser = await puppeteer.launch({ executablePath, args: launchArgs, headless: true });
+  let browser;
+  try {
+    browser = await puppeteer.launch({ executablePath, args: launchArgs, headless: true });
+  } catch (err) {
+    console.error('[coupon/render] puppeteer launch error:', err);
+    return NextResponse.json({ error: 'Browser launch failed', detail: String(err) }, { status: 500 });
+  }
 
   try {
     const page = await browser.newPage();
@@ -239,6 +258,9 @@ export async function POST(request: NextRequest) {
         'Cache-Control': 'no-store',
       },
     });
+  } catch (err) {
+    console.error('[coupon/render] screenshot error:', err);
+    return NextResponse.json({ error: 'Screenshot failed', detail: String(err) }, { status: 500 });
   } finally {
     await browser.close();
   }
