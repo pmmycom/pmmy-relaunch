@@ -57,10 +57,7 @@ const getDealStatus = (d: DealRow): DealStatus => {
 
 const fmt = (n: number) => n.toLocaleString();
 
-const BIG_BARS    = [45,52,38,65,55,80,72,48,60,70,85,75,90,68];
-const BIG_LABELS  = ['Mar 1','3','5','7','9','11','13','15','17','19','21','23','25','27'];
-const HOUR_BARS   = [10,5,8,30,85,95,70,40,60,80,45,20];
-const HOUR_LABELS = ['7a','8a','9a','10a','11a','12p','1p','2p','3p','4p','5p','6p'];
+
 
 const PAGE_META: Record<Page, { title: string; sub: string }> = {
   'overview':     { title:'Overview',         sub:"Welcome back! Here's what's happening today." },
@@ -699,11 +696,13 @@ const CD_PRESETS = [
   { l:'🌃 Late Night',     s:22, e:2,  hint:'Bar specials, late-night combos, last-call deals' },
 ];
 
-// ─── Real scannable QR code (pmmy.com/r/[CODE]) ────────────────
+// ─── Real scannable QR code ──────────────────────────────────────
 import RealQR from 'react-qr-code';
 
+const APP_BASE = process.env.NEXT_PUBLIC_APP_URL || 'https://pmmyrelaunch.vercel.app';
+
 function CpQR({ code }: { code: string }) {
-  const url = `https://pmmy.com/r/${code}`;
+  const url = `${APP_BASE}/r/${code}`;
   return (
     <div style={{ width:44, height:44, background:'#fff', borderRadius:6, padding:3, flexShrink:0 }}>
       <RealQR value={url} size={38} bgColor="#ffffff" fgColor="#000000" level="H" />
@@ -1181,9 +1180,39 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
 }
 
 // ─── Analytics ──────────────────────────────────────────────────
+interface AnalyticsData {
+  kpis:     { totalViews:number; totalRedemptions:number; totalDeals:number; activeDeals:number; periodRedemptions:number };
+  traffic:  { labels:string[]; byDay:number[] };
+  byHour:   number[];
+  byMethod: { qr:number; link:number };
+  topDeals: { id:string; title:string; views:number; redemptions:number; ctr:string; isActive:boolean }[];
+}
+
 function Analytics() {
-  const [range, setRange] = useState('30d');
+  const [range,    setRange]   = useState('30d');
+  const [data,     setData]    = useState<AnalyticsData | null>(null);
+  const [loading,  setLoading] = useState(true);
+
   const ranges = [{ id:'7d', label:'7 Days' },{ id:'30d', label:'30 Days' },{ id:'90d', label:'90 Days' },{ id:'all', label:'All Time' }];
+
+  useEffect(() => {
+    setLoading(true);
+    fetch(`/api/vendor/analytics?range=${range}`)
+      .then(r => r.json())
+      .then(d => { setData(d); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, [range]);
+
+  const d = data;
+  const maxDay   = d ? Math.max(...d.traffic.byDay, 1) : 1;
+  const maxHour  = d ? Math.max(...d.byHour, 1) : 1;
+  const rateStr  = d && d.kpis.totalViews > 0
+    ? ((d.kpis.totalRedemptions / d.kpis.totalViews) * 100).toFixed(1) + '%'
+    : '—';
+
+  // Sparse day labels: show ~7 across the range
+  const dayLabels = d ? d.traffic.labels.filter((_, i) => i % Math.ceil(d.traffic.labels.length / 7) === 0) : [];
+  const hourLabels = ['12a','3a','6a','9a','12p','3p','6p','9p'];
 
   return (
     <>
@@ -1192,95 +1221,190 @@ function Analytics() {
           <button key={r.id} className={`dash-topbar-btn ${range === r.id ? 'dash-btn-teal' : 'dash-btn-ghost'}`} onClick={() => setRange(r.id)}>{r.label}</button>
         ))}
       </div>
-      <div className="dash-metric-row">
-        {[['2,841','Total Visits','↑ 18% vs last period'],['184','Coupons Redeemed','↑ 31% vs last period'],['6.5%','Redemption Rate','↑ 0.8pp vs last period']].map(([v,l,d]) => (
-          <div key={l} className="dash-metric-mini">
-            <div className="dash-metric-val">{v}</div>
-            <div className="dash-metric-label">{l}</div>
-            <span className="dash-stat-delta dash-delta-up" style={{ display:'inline-block', marginTop:'6px' }}>{d}</span>
-          </div>
-        ))}
-      </div>
-      <div className="dash-card dash-mb">
-        <div className="dash-card-header">
-          <div>
-            <div className="dash-card-title">📈 Visits &amp; Redemptions Over Time</div>
-            <div className="dash-card-sub">Daily breakdown</div>
-          </div>
-        </div>
-        <div className="dash-big-chart">
-          {BIG_BARS.map((h, i) => (
-            <div key={i} className="dash-big-bar" style={{ height:`${h}%`, background:'var(--teal)', opacity: h < 70 ? 0.65 : 1 }} />
-          ))}
-        </div>
-        <div className="dash-big-bar-labels">
-          {BIG_LABELS.map(l => <div key={l} className="dash-big-bar-label">{l}</div>)}
-        </div>
-      </div>
-      <div className="dash-two-col">
-        <div className="dash-card">
-          <div className="dash-card-title" style={{ marginBottom:'4px' }}>🏆 Top Deals by Performance</div>
-          <div className="dash-card-sub">Ranked by redemption rate</div>
-          <table className="dash-data-table" style={{ marginTop:'8px' }}>
-            <thead><tr><th>Deal</th><th>Visits</th><th>Redeemed</th><th>Rate</th></tr></thead>
-            <tbody>
-              {[['Lunch Special','1,204','98','8.1%'],['Happy Hour 2-for-1','867','54','6.2%'],['Family Bundle','770','32','4.2%']].map(([d,v,r,rate]) => (
-                <tr key={d}><td className="dash-td-bold">{d}</td><td>{v}</td><td>{r}</td><td><span className="dash-stat-delta dash-delta-up">{rate}</span></td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="dash-card">
-          <div className="dash-card-title" style={{ marginBottom:'4px' }}>⏱ Redemptions by Hour</div>
-          <div className="dash-card-sub">Peak times today</div>
-          <div className="dash-bar-chart" style={{ height:'80px', marginTop:'12px' }}>
-            {HOUR_BARS.map((h, i) => (
-              <div key={i} className={`dash-bar${h > 60 ? ' hi' : ''}`} style={{ height:`${h}%` }} />
+
+      {loading ? (
+        <div style={{ color:'var(--muted)', fontFamily:'monospace', fontSize:'0.82rem', padding:'32px 0', textAlign:'center' }}>Loading analytics…</div>
+      ) : !d ? (
+        <div style={{ color:'var(--muted)', fontSize:'0.82rem', padding:'32px 0', textAlign:'center' }}>No data available.</div>
+      ) : (
+        <>
+          <div className="dash-metric-row">
+            {[
+              [d.kpis.totalViews.toLocaleString(),       'Total Views',          ''],
+              [d.kpis.periodRedemptions.toLocaleString(), 'Redeemed (Period)',    ''],
+              [rateStr,                                   'Redemption Rate',      ''],
+              [d.kpis.activeDeals.toLocaleString(),       'Active Deals',         ''],
+              [`${d.byMethod.qr} QR / ${d.byMethod.link} Link`, 'Traffic Source', ''],
+            ].map(([v,l]) => (
+              <div key={String(l)} className="dash-metric-mini">
+                <div className="dash-metric-val">{v}</div>
+                <div className="dash-metric-label">{l}</div>
+              </div>
             ))}
           </div>
-          <div className="dash-bar-labels">
-            {HOUR_LABELS.map(l => <div key={l} className="dash-bar-label">{l}</div>)}
+
+          <div className="dash-card dash-mb">
+            <div className="dash-card-header">
+              <div>
+                <div className="dash-card-title">📈 Redemptions Over Time</div>
+                <div className="dash-card-sub">Daily breakdown — {range}</div>
+              </div>
+            </div>
+            <div className="dash-big-chart">
+              {d.traffic.byDay.map((v, i) => (
+                <div key={i} className="dash-big-bar"
+                  style={{ height:`${Math.max((v / maxDay) * 100, 2)}%`, background:'var(--teal)', opacity: v < maxDay * 0.5 ? 0.55 : 1 }}
+                  title={`${d.traffic.labels[i]}: ${v}`}
+                />
+              ))}
+            </div>
+            <div className="dash-big-bar-labels">
+              {dayLabels.map(l => <div key={l} className="dash-big-bar-label">{l}</div>)}
+            </div>
           </div>
-        </div>
-      </div>
+
+          <div className="dash-two-col">
+            <div className="dash-card">
+              <div className="dash-card-title" style={{ marginBottom:'4px' }}>🏆 Top Deals by Performance</div>
+              <div className="dash-card-sub">Ranked by redemptions</div>
+              <table className="dash-data-table" style={{ marginTop:'8px' }}>
+                <thead><tr><th>Deal</th><th>Views</th><th>Redeemed</th><th>Rate</th></tr></thead>
+                <tbody>
+                  {d.topDeals.length === 0 ? (
+                    <tr><td colSpan={4} style={{ color:'var(--muted)', fontStyle:'italic' }}>No deals yet.</td></tr>
+                  ) : d.topDeals.map(deal => (
+                    <tr key={deal.id}>
+                      <td className="dash-td-bold">{deal.title}</td>
+                      <td>{deal.views.toLocaleString()}</td>
+                      <td>{deal.redemptions.toLocaleString()}</td>
+                      <td><span className="dash-stat-delta dash-delta-up">{deal.ctr}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="dash-card">
+              <div className="dash-card-title" style={{ marginBottom:'4px' }}>⏱ Redemptions by Hour</div>
+              <div className="dash-card-sub">All-time peak times</div>
+              <div className="dash-bar-chart" style={{ height:'80px', marginTop:'12px' }}>
+                {d.byHour.map((v, i) => (
+                  <div key={i} className={`dash-bar${v > maxHour * 0.6 ? ' hi' : ''}`}
+                    style={{ height:`${Math.max((v / maxHour) * 100, 2)}%` }}
+                    title={`${i}:00 — ${v} redemptions`}
+                  />
+                ))}
+              </div>
+              <div className="dash-bar-labels">
+                {hourLabels.map(l => <div key={l} className="dash-bar-label">{l}</div>)}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }
 
 // ─── Integrations ───────────────────────────────────────────────
-function Integrations() {
-  const cards = [
-    { logo:'🛍️', logoClass:'dash-int-logo-etsy',    title:'Etsy',              statusClass:'dash-int-connected',    status:'● Connected',
-      syncs:[['Shop Name','JoesPizzaShop'],['Last Sync','Today, 6:00 AM'],['Listings Synced','24 products']], details:'PMMY automatically surfaces your featured Etsy listings as deals and generates clearance coupons for low-stock items.', btnClass:'dash-int-btn-manage', btnLabel:'⚙️ Manage Connection' },
-    { logo:'🛒', logoClass:'dash-int-logo-shopify', title:'Shopify',            statusClass:'dash-int-disconnected', status:'○ Not Connected',
-      syncs:[], details:'Connect your Shopify store to automatically generate clearance coupons when inventory drops below your threshold.', btnClass:'dash-int-btn-connect', btnLabel:'🔗 Connect Shopify' },
-    { logo:'💳', logoClass:'dash-int-logo-stripe',  title:'Stripe Billing',     statusClass:'dash-int-connected',    status:'● Active — Premium Plan',
-      syncs:[['Current Plan','Premium ($20/mo)'],['Next Billing','April 8, 2026'],['Payment Method','Visa ···· 4242']], details:'Manage your subscription, update payment method, or download past invoices.', btnClass:'dash-int-btn-manage', btnLabel:'📄 Open Billing Portal' },
-    { logo:'🔔', logoClass:'dash-int-logo-push',    title:'Push Notifications', statusClass:'dash-int-connected',    status:'● Active — 847 nearby users',
-      syncs:[['Radius','5 miles'],['Subscribers in Range','847 users'],['Open Rate','24.3%']], details:'When a time-of-day deal activates, PMMY sends a push notification to nearby users.', btnClass:'dash-int-btn-manage', btnLabel:'⚙️ Manage Settings' },
-  ];
+function Integrations({ plan, etsyConnected }: { plan: Plan; etsyConnected: boolean }) {
+  const [portalLoading,    setPortalLoading]    = useState(false);
+  const [etsySyncLoading,  setEtsySyncLoading]  = useState(false);
+  const [etsySynced,       setEtsySynced]       = useState(false);
+
+  const openPortal = async () => {
+    setPortalLoading(true);
+    try {
+      const res  = await fetch('/api/stripe/portal', { method: 'POST' });
+      const data = await res.json();
+      if (data.url) window.location.href = data.url;
+    } finally { setPortalLoading(false); }
+  };
+
+  const syncEtsy = async () => {
+    setEtsySyncLoading(true);
+    try {
+      const res = await fetch('/api/etsy/sync', { method: 'POST' });
+      if (res.ok) setEtsySynced(true);
+    } finally { setEtsySyncLoading(false); }
+  };
+
+  const planLabel = plan === 'premium' ? 'Premium ($20/mo)' : plan === 'basic' ? 'Basic ($10/mo)' : 'Free';
 
   return (
     <div className="dash-int-grid">
-      {cards.map(c => (
-        <div key={c.title} className="dash-int-card">
-          <div className="dash-int-header">
-            <div className={`dash-int-logo ${c.logoClass}`}>{c.logo}</div>
-            <div>
-              <div className="dash-int-title">{c.title}</div>
-              <div className={c.statusClass}>{c.status}</div>
+      {/* Etsy */}
+      <div className="dash-int-card">
+        <div className="dash-int-header">
+          <div className="dash-int-logo dash-int-logo-etsy">🛍️</div>
+          <div>
+            <div className="dash-int-title">Etsy</div>
+            <div className={etsyConnected ? 'dash-int-connected' : 'dash-int-disconnected'}>
+              {etsyConnected ? '● Connected' : '○ Not Connected'}
             </div>
           </div>
-          {c.syncs.map(([l, v]) => (
-            <div key={l} className="dash-sync-row">
-              <span className="dash-sync-label">{l}</span>
-              <span className="dash-sync-val">{v}</span>
-            </div>
-          ))}
-          <div className="dash-int-details">{c.details}</div>
-          <button className={`dash-int-btn ${c.btnClass}`}>{c.btnLabel}</button>
         </div>
-      ))}
+        <div className="dash-int-details">PMMY surfaces your featured Etsy listings as deals and generates clearance coupons for low-sales items.</div>
+        {etsyConnected ? (
+          <button className="dash-int-btn dash-int-btn-manage" onClick={syncEtsy} disabled={etsySyncLoading}>
+            {etsySyncLoading ? 'Syncing…' : etsySynced ? '✓ Synced' : '🔄 Sync Listings'}
+          </button>
+        ) : (
+          <button className="dash-int-btn dash-int-btn-connect" onClick={() => window.location.href = '/api/etsy/connect'}>
+            🔗 Connect Etsy
+          </button>
+        )}
+      </div>
+
+      {/* Shopify */}
+      <div className="dash-int-card">
+        <div className="dash-int-header">
+          <div className="dash-int-logo dash-int-logo-shopify">🛒</div>
+          <div>
+            <div className="dash-int-title">Shopify</div>
+            <div className="dash-int-disconnected">○ Not Connected</div>
+          </div>
+        </div>
+        <div className="dash-int-details">Connect your Shopify store to auto-generate clearance coupons when inventory drops below your threshold.</div>
+        <button className="dash-int-btn dash-int-btn-connect" disabled>🔗 Coming Soon</button>
+      </div>
+
+      {/* Stripe Billing */}
+      <div className="dash-int-card">
+        <div className="dash-int-header">
+          <div className="dash-int-logo dash-int-logo-stripe">💳</div>
+          <div>
+            <div className="dash-int-title">Stripe Billing</div>
+            <div className={plan !== 'free' ? 'dash-int-connected' : 'dash-int-disconnected'}>
+              {plan !== 'free' ? `● Active — ${planLabel}` : '○ Free Plan'}
+            </div>
+          </div>
+        </div>
+        <div className="dash-sync-row"><span className="dash-sync-label">Current Plan</span><span className="dash-sync-val">{planLabel}</span></div>
+        <div className="dash-int-details">Manage your subscription, update payment method, or download past invoices.</div>
+        {plan !== 'free' ? (
+          <button className="dash-int-btn dash-int-btn-manage" onClick={openPortal} disabled={portalLoading}>
+            {portalLoading ? 'Opening…' : '📄 Open Billing Portal'}
+          </button>
+        ) : (
+          <button className="dash-int-btn dash-int-btn-connect" onClick={() => window.location.href = '/vendors/dashboard?page=billing'}>
+            ↑ Upgrade Plan
+          </button>
+        )}
+      </div>
+
+      {/* Push Notifications */}
+      <div className="dash-int-card">
+        <div className="dash-int-header">
+          <div className="dash-int-logo dash-int-logo-push">🔔</div>
+          <div>
+            <div className="dash-int-title">Push Notifications</div>
+            <div className="dash-int-connected">● Active</div>
+          </div>
+        </div>
+        <div className="dash-int-details">When a time-of-day deal activates, PMMY sends a push notification to nearby users in your area.</div>
+        <button className="dash-int-btn dash-int-btn-manage" disabled>⚙️ Coming Soon</button>
+      </div>
     </div>
   );
 }
@@ -1720,6 +1844,7 @@ export default function DashboardPage() {
   const [vendorLogoUrl, setVendorLogoUrl]         = useState<string | null>(null);
   const [connectedIntegrations, setConnectedIntegrations] = useState(0);
   const [vendorCategory, setVendorCategory] = useState('restaurant');
+  const [etsyConnected, setEtsyConnected] = useState(false);
   // Tracks whether we arrived from a successful Stripe checkout — read once at mount,
   // stored in a ref so it remains true even after we clear the URL params.
   const billingSuccessPlan = useRef<Plan | null>(
@@ -1794,6 +1919,7 @@ export default function DashboardPage() {
       if (vendor.business_name) setBusinessName(vendor.business_name);
       if (vendor.logo_url)      setVendorLogoUrl(vendor.logo_url);
       if (vendor.category)      setVendorCategory(vendor.category);
+      setEtsyConnected(!!vendor.etsy_shop_id);
       setConnectedIntegrations(
         [vendor.etsy_shop_id, vendor.shopify_domain, vendor.stripe_customer_id].filter(Boolean).length
       );
@@ -1916,7 +2042,7 @@ export default function DashboardPage() {
           {activePage === 'deals'        && <Deals go={go} vendorId={vendorId} vendorCategory={vendorCategory} />}
           {activePage === 'new-deal'     && <CreateDeal key={editingDeal?.id ?? 'new'} go={go} initBizName={businessName} initCategory={vendorCategory} editingDeal={editingDeal} />}
           {activePage === 'analytics'    && <Analytics />}
-          {activePage === 'integrations' && <Integrations />}
+          {activePage === 'integrations' && <Integrations plan={plan} etsyConnected={etsyConnected} />}
           {activePage === 'billing'      && <Billing plan={plan} />}
           {activePage === 'profile'      && <Profile vendorId={vendorId} plan={plan} />}
         </div>

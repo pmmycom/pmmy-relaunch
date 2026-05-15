@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import QRCode from 'qrcode';
 
-const REDEMPTION_BASE = 'https://pmmy.com/r';
+const REDEMPTION_BASE = `${process.env.NEXT_PUBLIC_APP_URL || 'https://pmmyrelaunch.vercel.app'}/r`;
 
 export async function GET(
   request: NextRequest,

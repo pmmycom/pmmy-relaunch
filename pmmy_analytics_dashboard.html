@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PMMY — Analytics & Reporting Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+
+/* ══ RESET & ROOT ══════════════════════════════════════════ */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  --bg:       #080D14;
+  --panel:    #0D1520;
+  --panel2:   #111C2B;
+  --panel3:   #152035;
+  --border:   rgba(255,255,255,0.07);
+  --border2:  rgba(255,255,255,0.04);
+  --teal:     #00D4B8;
+  --teal2:    #00A896;
+  --teal-dim: rgba(0,212,184,0.1);
+  --amber:    #FFB800;
+  --amber-dim:rgba(255,184,0,0.1);
+  --red:      #FF4D6D;
+  --red-dim:  rgba(255,77,109,0.1);
+  --blue:     #3B82F6;
+  --blue-dim: rgba(59,130,246,0.1);
+  --green:    #22C55E;
+  --green-dim:rgba(34,197,94,0.1);
+  --white:    #FFFFFF;
+  --text:     #C8D8E8;
+  --muted:    #4A6A8A;
+  --display:  'Space Grotesk', sans-serif;
+  --mono:     'JetBrains Mono', monospace;
+}
+
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--display);overflow:hidden}
+
+/* ══ LAYOUT ════════════════════════════════════════════════ */
+.shell{display:grid;grid-template-columns:220px 1fr;height:100vh;overflow:hidden}
+
+/* ══ SIDEBAR ═══════════════════════════════════════════════ */
+.sidebar{
+  background:var(--panel);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;height:100vh;overflow-y:auto;
+  scrollbar-width:none;
+}
+.sidebar::-webkit-scrollbar{display:none}
+
+.sb-logo{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+.sb-wordmark{font-size:1.3rem;font-weight:700;color:var(--white);letter-spacing:-0.5px}
+.sb-wordmark span{color:var(--teal)}
+.sb-subtitle{font-family:var(--mono);font-size:0.58rem;color:var(--muted);letter-spacing:1px;margin-top:3px}
+
+.sb-section{
+  padding:16px 18px 6px;
+  font-family:var(--mono);font-size:0.58rem;font-weight:500;
+  color:var(--muted);text-transform:uppercase;letter-spacing:2px;
+}
+
+.nav-item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 18px;cursor:pointer;transition:all 0.15s;
+  border-left:2px solid transparent;margin:1px 0;
+}
+.nav-item:hover{background:rgba(255,255,255,0.03);border-left-color:rgba(255,255,255,0.15)}
+.nav-item.active{background:var(--teal-dim);border-left-color:var(--teal)}
+.nav-icon{
+  width:28px;height:28px;border-radius:7px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:0.85rem;
+  background:rgba(255,255,255,0.05);
+}
+.nav-item.active .nav-icon{background:rgba(0,212,184,0.15)}
+.nav-label{font-size:0.8rem;font-weight:500;color:rgba(255,255,255,0.6)}
+.nav-item.active .nav-label{color:var(--white);font-weight:600}
+.nav-badge{
+  margin-left:auto;font-family:var(--mono);font-size:0.6rem;
+  background:rgba(255,255,255,0.06);color:var(--muted);
+  padding:1px 7px;border-radius:99px;
+}
+.nav-item.active .nav-badge{background:rgba(0,212,184,0.2);color:var(--teal)}
+
+.sb-live{
+  margin:14px;padding:11px 13px;
+  background:rgba(34,197,94,0.07);border:1px solid rgba(34,197,94,0.2);
+  border-radius:9px;
+}
+.sb-live-row{display:flex;align-items:center;gap:7px;margin-bottom:4px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse-g 2s ease-in-out infinite}
+@keyframes pulse-g{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,0.4)}50%{opacity:0.8;box-shadow:0 0 0 4px rgba(34,197,94,0)}}
+.sb-live-label{font-family:var(--mono);font-size:0.62rem;font-weight:500;color:var(--green)}
+.sb-live-num{font-size:1.4rem;font-weight:700;color:var(--white);letter-spacing:-0.5px;line-height:1}
+.sb-live-sub{font-family:var(--mono);font-size:0.6rem;color:var(--muted);margin-top:2px}
+
+.sb-spacer{flex:1}
+
+.sb-user{
+  padding:14px 18px;border-top:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+}
+.sb-avatar{
+  width:32px;height:32px;border-radius:8px;
+  background:linear-gradient(135deg,var(--teal2),var(--teal));
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.75rem;font-weight:700;color:var(--bg);flex-shrink:0;
+}
+.sb-user-name{font-size:0.8rem;font-weight:600;color:var(--white)}
+.sb-user-role{font-family:var(--mono);font-size:0.6rem;color:var(--muted)}
+
+/* ══ MAIN ══════════════════════════════════════════════════ */
+.main{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+.topbar{
+  background:var(--panel);border-bottom:1px solid var(--border);
+  padding:0 28px;height:56px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.topbar-left{display:flex;align-items:center;gap:16px}
+.page-title{font-size:1rem;font-weight:700;color:var(--white)}
+.date-range{
+  display:flex;align-items:center;gap:4px;
+  background:var(--panel2);border:1px solid var(--border);
+  border-radius:8px;padding:0;overflow:hidden;
+}
+.dr-btn{
+  padding:5px 12px;font-family:var(--mono);font-size:0.68rem;
+  color:var(--muted);cursor:pointer;transition:all 0.15s;border:none;
+  background:transparent;font-family:var(--display);font-size:0.72rem;font-weight:500;
+}
+.dr-btn:hover{color:var(--text)}
+.dr-btn.active{background:var(--teal-dim);color:var(--teal)}
+
+.topbar-right{display:flex;align-items:center;gap:10px}
+.top-btn{
+  padding:6px 14px;border-radius:7px;font-size:0.75rem;font-weight:600;
+  border:1px solid var(--border);background:var(--panel2);color:var(--muted);
+  cursor:pointer;transition:all 0.15s;font-family:var(--display);
+}
+.top-btn:hover{border-color:var(--teal);color:var(--teal)}
+.top-btn.accent{background:var(--teal2);color:var(--bg);border-color:var(--teal2)}
+.top-btn.accent:hover{background:var(--teal)}
+.last-updated{font-family:var(--mono);font-size:0.62rem;color:var(--muted)}
+
+/* ══ CONTENT ═══════════════════════════════════════════════ */
+.content{flex:1;overflow-y:auto;padding:24px 28px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.content::-webkit-scrollbar{width:4px}
+.content::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px}
+
+/* Sections */
+.section{display:none}
+.section.active{display:block;animation:fadeIn 0.25s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ══ KPI ROW ═══════════════════════════════════════════════ */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px}
+
+.kpi-card{
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:12px;padding:18px 18px 16px;transition:border 0.2s;position:relative;overflow:hidden;
+}
+.kpi-card:hover{border-color:rgba(255,255,255,0.12)}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.kpi-card.teal::before{background:linear-gradient(90deg,var(--teal),transparent)}
+.kpi-card.amber::before{background:linear-gradient(90deg,var(--amber),transparent)}
+.kpi-card.blue::before{background:linear-gradient(90deg,var(--blue),transparent)}
+.kpi-card.green::before{background:linear-gradient(90deg,var(--green),transparent)}
+.kpi-card.red::before{background:linear-gradient(90deg,var(--red),transparent)}
+
+.kpi-label{font-family:var(--mono);font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px}
+.kpi-val{font-size:1.9rem;font-weight:700;color:var(--white);letter-spacing:-1px;line-height:1}
+.kpi-row2{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.kpi-change{font-family:var(--mono);font-size:0.65rem;font-weight:500;padding:2px 7px;border-radius:99px}
+.kpi-change.up{background:rgba(34,197,94,0.12);color:var(--green)}
+.kpi-change.dn{background:rgba(255,77,109,0.12);color:var(--red)}
+.kpi-period{font-family:var(--mono);font-size:0.6rem;color:var(--muted)}
+
+/* Sparkline inside kpi */
+.sparkline{height:28px;margin-top:8px}
+
+/* ══ CHART CARDS ═══════════════════════════════════════════ */
+.chart-row{display:grid;gap:16px;margin-bottom:16px}
+.chart-row.col-2{grid-template-columns:1fr 1fr}
+.chart-row.col-3{grid-template-columns:2fr 1fr 1fr}
+.chart-row.col-full{grid-template-columns:1fr}
+
+.chart-card{
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:12px;overflow:hidden;
+}
+.chart-header{
+  padding:16px 20px;border-bottom:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.chart-title{font-size:0.88rem;font-weight:600;color:var(--white)}
+.chart-sub{font-family:var(--mono);font-size:0.62rem;color:var(--muted);margin-top:2px}
+.chart-meta{font-family:var(--mono);font-size:0.65rem;color:var(--muted)}
+.chart-legend{display:flex;gap:14px}
+.legend-dot{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:0.62rem;color:var(--muted)}
+.legend-dot::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c)}
+
+.chart-body{padding:18px 20px}
+.chart-body canvas{display:block;width:100%}
+
+/* ══ DATA TABLE ════════════════════════════════════════════ */
+.data-table{width:100%;border-collapse:collapse}
+.data-table th{
+  font-family:var(--mono);font-size:0.6rem;color:var(--muted);
+  text-transform:uppercase;letter-spacing:1.5px;
+  padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+.data-table td{
+  padding:11px 14px;font-size:0.8rem;color:var(--text);
+  border-bottom:1px solid var(--border2);vertical-align:middle;
+}
+.data-table tr:hover td{background:rgba(255,255,255,0.02)}
+.data-table tr:last-child td{border-bottom:none}
+
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-family:var(--mono);font-size:0.62rem;font-weight:500}
+.pill-green{background:var(--green-dim);color:var(--green)}
+.pill-amber{background:var(--amber-dim);color:var(--amber)}
+.pill-teal{background:var(--teal-dim);color:var(--teal)}
+.pill-red{background:var(--red-dim);color:var(--red)}
+.pill-blue{background:var(--blue-dim);color:var(--blue)}
+
+.bar-cell{display:flex;align-items:center;gap:10px}
+.mini-bar-bg{flex:1;height:5px;background:rgba(255,255,255,0.06);border-radius:99px;overflow:hidden}
+.mini-bar{height:100%;border-radius:99px;background:var(--teal);transition:width 0.6s ease}
+
+/* ══ MINI STAT ROWS ════════════════════════════════════════ */
+.mini-stats{display:flex;flex-direction:column;gap:14px;padding:18px 20px}
+.mini-stat{display:flex;align-items:center;justify-content:space-between}
+.ms-label{font-size:0.78rem;color:var(--text)}
+.ms-val{font-weight:700;color:var(--white);font-size:0.85rem}
+.ms-bar{height:3px;background:rgba(255,255,255,0.06);border-radius:99px;margin-top:5px;overflow:hidden}
+.ms-fill{height:100%;border-radius:99px}
+
+/* ══ SEGMENTED ══════════════════════════════════════════════ */
+.seg-row{display:flex;gap:0;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+.seg-btn{flex:1;padding:6px 10px;background:transparent;border:none;cursor:pointer;font-size:0.73rem;font-weight:500;color:var(--muted);font-family:var(--display);transition:all 0.15s;border-right:1px solid var(--border)}
+.seg-btn:last-child{border-right:none}
+.seg-btn:hover{color:var(--text);background:rgba(255,255,255,0.03)}
+.seg-btn.active{background:var(--teal-dim);color:var(--teal)}
+
+/* ══ FUNNEL ════════════════════════════════════════════════ */
+.funnel{padding:20px}
+.funnel-step{margin-bottom:10px}
+.funnel-label{display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text);margin-bottom:5px}
+.funnel-label span:last-child{font-family:var(--mono);font-size:0.7rem;color:var(--muted)}
+.funnel-bar{height:32px;border-radius:7px;display:flex;align-items:center;padding:0 12px;font-family:var(--mono);font-size:0.7rem;font-weight:600;color:var(--bg);transition:width 0.8s ease}
+
+/* ══ HEATMAP ═══════════════════════════════════════════════ */
+.heatmap-grid{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;padding:18px 20px}
+.heat-cell{height:28px;border-radius:3px;cursor:pointer;transition:opacity 0.15s;position:relative}
+.heat-cell:hover{opacity:0.8}
+.heatmap-labels{display:flex;padding:0 20px 14px;gap:0}
+.hm-label{flex:1;font-family:var(--mono);font-size:0.52rem;color:var(--muted);text-align:center}
+
+/* ══ DONUT ═════════════════════════════════════════════════ */
+.donut-wrap{display:flex;align-items:center;justify-content:center;gap:24px;padding:16px 20px}
+.donut-legend{display:flex;flex-direction:column;gap:10px}
+.dl-item{display:flex;align-items:center;gap:9px;font-size:0.78rem;color:var(--text)}
+.dl-swatch{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.dl-val{margin-left:auto;font-family:var(--mono);font-size:0.72rem;font-weight:600;color:var(--white)}
+
+/* ══ SCROLLBAR ═════════════════════════════════════════════ */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ══ REPORT HEADER ══════════════════════════════════════════ */
+.report-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.report-title{font-size:1.15rem;font-weight:700;color:var(--white)}
+.report-sub{font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-top:3px}
+
+/* ══ ACTIVITY FEED ══════════════════════════════════════════ */
+.activity-feed{padding:0 20px 16px;display:flex;flex-direction:column;gap:0}
+.activity-item{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid var(--border2)}
+.activity-item:last-child{border-bottom:none}
+.act-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:0.85rem;flex-shrink:0;margin-top:1px}
+.act-text{font-size:0.78rem;line-height:1.5;color:var(--text)}
+.act-text strong{color:var(--white)}
+.act-time{font-family:var(--mono);font-size:0.62rem;color:var(--muted);white-space:nowrap;margin-left:auto;padding-left:12px;margin-top:2px}
+
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ══ SIDEBAR ═══════════════════════════════════════════════ -->
+<div class="sidebar">
+
+  <div class="sb-logo">
+    <div class="sb-wordmark">PMMY<span>.com</span></div>
+    <div class="sb-subtitle">Analytics & Reporting</div>
+  </div>
+
+  <div class="sb-section">Reports</div>
+
+  <div class="nav-item active" onclick="nav(this,'overview')">
+    <div class="nav-icon">📊</div>
+    <div class="nav-label">Overview</div>
+    <div class="nav-badge">Live</div>
+  </div>
+  <div class="nav-item" onclick="nav(this,'traffic')">
+    <div class="nav-icon">👥</div>
+    <div class="nav-label">User Traffic</div>
+  </div>
+  <div class="nav-item" onclick="nav(this,'revenue')">
+    <div class="nav-icon">💰</div>
+    <div class="nav-label">Revenue & Sales</div>
+  </div>
+  <div class="nav-item" onclick="nav(this,'deals')">
+    <div class="nav-icon">🎫</div>
+    <div class="nav-label">Deal Performance</div>
+  </div>
+  <div class="nav-item" onclick="nav(this,'vendors')">
+    <div class="nav-icon">🏪</div>
+    <div class="nav-label">Vendors</div>
+  </div>
+  <div class="nav-item" onclick="nav(this,'redemptions')">
+    <div class="nav-icon">📲</div>
+    <div class="nav-label">Redemptions</div>
+  </div>
+
+  <div class="sb-section" style="margin-top:6px">Tools</div>
+
+  <div class="nav-item" onclick="nav(this,'activity')">
+    <div class="nav-icon">🔔</div>
+    <div class="nav-label">Activity Log</div>
+  </div>
+
+  <div style="flex:1"></div>
+
+  <div class="sb-live">
+    <div class="sb-live-row">
+      <div class="live-dot"></div>
+      <span class="sb-live-label">Live Visitors</span>
+    </div>
+    <div class="sb-live-num" id="live-count">47</div>
+    <div class="sb-live-sub">on pmmy.com right now</div>
+  </div>
+
+  <div class="sb-user">
+    <div class="sb-avatar">JH</div>
+    <div>
+      <div class="sb-user-name">John Hayes</div>
+      <div class="sb-user-role">Project Manager</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAIN ══════════════════════════════════════════════════ -->
+<div class="main">
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="page-title" id="page-title">Platform Overview</div>
+      <div class="date-range">
+        <button class="dr-btn" onclick="setRange(this,'7d')">7D</button>
+        <button class="dr-btn active" onclick="setRange(this,'30d')">30D</button>
+        <button class="dr-btn" onclick="setRange(this,'90d')">90D</button>
+        <button class="dr-btn" onclick="setRange(this,'1y')">1Y</button>
+        <button class="dr-btn" onclick="setRange(this,'all')">All</button>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="last-updated" id="last-updated">Updated just now</span>
+      <button class="top-btn" onclick="refreshData()">↻ Refresh</button>
+      <button class="top-btn accent" onclick="exportReport()">⬇ Export CSV</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ══════════════════════════════════════════
+         OVERVIEW
+    ══════════════════════════════════════════ -->
+    <div class="section active" id="section-overview">
+
+      <!-- KPIs -->
+      <div class="kpi-row">
+        <div class="kpi-card teal">
+          <div class="kpi-label">Total Visits</div>
+          <div class="kpi-val">84,291</div>
+          <div class="kpi-row2">
+            <span class="kpi-change up">↑ 18.4%</span>
+            <span class="kpi-period">vs last period</span>
+          </div>
+          <canvas class="sparkline" id="spk-visits" height="28"></canvas>
+        </div>
+        <div class="kpi-card green">
+          <div class="kpi-label">Active Vendors</div>
+          <div class="kpi-val">312</div>
+          <div class="kpi-row2">
+            <span class="kpi-change up">↑ 24.1%</span>
+            <span class="kpi-period">vs last period</span>
+          </div>
+          <canvas class="sparkline" id="spk-vendors" height="28"></canvas>
+        </div>
+        <div class="kpi-card amber">
+          <div class="kpi-label">Monthly Revenue</div>
+          <div class="kpi-val">$5,840</div>
+          <div class="kpi-row2">
+            <span class="kpi-change up">↑ 31.2%</span>
+            <span class="kpi-period">vs last period</span>
+          </div>
+          <canvas class="sparkline" id="spk-rev" height="28"></canvas>
+        </div>
+        <div class="kpi-card blue">
+          <div class="kpi-label">Coupons Generated</div>
+          <div class="kpi-val">6,104</div>
+          <div class="kpi-row2">
+            <span class="kpi-change up">↑ 12.8%</span>
+            <span class="kpi-period">vs last period</span>
+          </div>
+          <canvas class="sparkline" id="spk-coupons" height="28"></canvas>
+        </div>
+        <div class="kpi-card red">
+          <div class="kpi-label">Redemption Rate</div>
+          <div class="kpi-val">8.3%</div>
+          <div class="kpi-row2">
+            <span class="kpi-change dn">↓ 0.9%</span>
+            <span class="kpi-period">vs last period</span>
+          </div>
+          <canvas class="sparkline" id="spk-rate" height="28"></canvas>
+        </div>
+      </div>
+
+      <!-- Main chart + donut -->
+      <div class="chart-row col-3">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Site Traffic — Visits & Unique Visitors</div>
+              <div class="chart-sub">Daily over selected period</div>
+            </div>
+            <div class="chart-legend">
+              <div class="legend-dot" style="--c:var(--teal)">Visits</div>
+              <div class="legend-dot" style="--c:var(--amber)">Unique</div>
+            </div>
+          </div>
+          <div class="chart-body"><canvas id="overview-traffic" height="160"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Traffic Sources</div>
+              <div class="chart-sub">Last 30 days</div>
+            </div>
+          </div>
+          <div class="donut-wrap" style="padding-top:24px;padding-bottom:24px">
+            <canvas id="overview-donut" width="110" height="110"></canvas>
+            <div class="donut-legend">
+              <div class="dl-item"><div class="dl-swatch" style="background:#00D4B8"></div>Direct<div class="dl-val">34%</div></div>
+              <div class="dl-item"><div class="dl-swatch" style="background:#FFB800"></div>Reddit<div class="dl-val">22%</div></div>
+              <div class="dl-item"><div class="dl-swatch" style="background:#3B82F6"></div>Facebook<div class="dl-val">18%</div></div>
+              <div class="dl-item"><div class="dl-swatch" style="background:#FF4D6D"></div>TikTok<div class="dl-val">14%</div></div>
+              <div class="dl-item"><div class="dl-swatch" style="background:#22C55E"></div>Other<div class="dl-val">12%</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Revenue by Tier</div>
+              <div class="chart-sub">This month</div>
+            </div>
+          </div>
+          <div class="donut-wrap" style="padding-top:24px;padding-bottom:24px">
+            <canvas id="overview-rev-donut" width="110" height="110"></canvas>
+            <div class="donut-legend">
+              <div class="dl-item"><div class="dl-swatch" style="background:#22C55E"></div>Premium ($20)<div class="dl-val">$4,180</div></div>
+              <div class="dl-item"><div class="dl-swatch" style="background:#FFB800"></div>Basic ($10)<div class="dl-val">$1,660</div></div>
+              <div class="dl-item"><div class="dl-swatch" style="background:#4A6A8A"></div>Free<div class="dl-val">$0</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom row -->
+      <div class="chart-row col-2">
+
+        <!-- Top deals table -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Top 5 Deals This Period</div>
+            <div class="chart-meta">by redemptions</div>
+          </div>
+          <div style="padding:0 0 4px">
+            <table class="data-table">
+              <thead><tr>
+                <th>#</th><th>Deal</th><th>Vendor</th><th>Views</th><th>Redemptions</th><th>CTR</th>
+              </tr></thead>
+              <tbody>
+                <tr><td><span style="color:var(--amber);font-weight:700">01</span></td><td>$5 OFF Slice + Drink</td><td>Joe's Pizza</td><td>1,482</td><td>231</td><td><span class="pill pill-green">15.6%</span></td></tr>
+                <tr><td>02</td><td>50% OFF Summer Sale</td><td>Dahlia Boutique</td><td>1,104</td><td>148</td><td><span class="pill pill-green">13.4%</span></td></tr>
+                <tr><td>03</td><td>$15 OFF First Cut</td><td>Cuts & Style</td><td>882</td><td>110</td><td><span class="pill pill-teal">12.5%</span></td></tr>
+                <tr><td>04</td><td>20% OFF Candles</td><td>SunflowerStudio (Etsy)</td><td>744</td><td>81</td><td><span class="pill pill-teal">10.9%</span></td></tr>
+                <tr><td>05</td><td>Buy 2 Get 1 Free</td><td>Green Grocer MD</td><td>698</td><td>72</td><td><span class="pill pill-amber">10.3%</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Recent activity -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Live Activity Feed</div>
+            <div class="chart-meta" style="color:var(--green)">● Streaming</div>
+          </div>
+          <div class="activity-feed" id="live-feed">
+            <!-- filled by JS -->
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /overview -->
+
+
+    <!-- ══════════════════════════════════════════
+         TRAFFIC
+    ══════════════════════════════════════════ -->
+    <div class="section" id="section-traffic">
+      <div class="report-header">
+        <div>
+          <div class="report-title">User Traffic Report</div>
+          <div class="report-sub">Visits, unique visitors, bounce rate, session duration</div>
+        </div>
+        <div class="seg-row">
+          <button class="seg-btn active">Daily</button>
+          <button class="seg-btn" onclick="this.closest('.seg-row').querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('active'));this.classList.add('active')">Weekly</button>
+          <button class="seg-btn" onclick="this.closest('.seg-row').querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('active'));this.classList.add('active')">Monthly</button>
+        </div>
+      </div>
+
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi-card teal"><div class="kpi-label">Total Visits</div><div class="kpi-val">84,291</div><div class="kpi-row2"><span class="kpi-change up">↑ 18.4%</span><span class="kpi-period">vs last</span></div></div>
+        <div class="kpi-card blue"><div class="kpi-label">Unique Visitors</div><div class="kpi-val">52,104</div><div class="kpi-row2"><span class="kpi-change up">↑ 21.2%</span><span class="kpi-period">vs last</span></div></div>
+        <div class="kpi-card amber"><div class="kpi-label">Bounce Rate</div><div class="kpi-val">38.2%</div><div class="kpi-row2"><span class="kpi-change dn">↓ 2.1%</span><span class="kpi-period">vs last</span></div></div>
+        <div class="kpi-card green"><div class="kpi-label">Avg Session</div><div class="kpi-val">4m 22s</div><div class="kpi-row2"><span class="kpi-change up">↑ 0m 34s</span><span class="kpi-period">vs last</span></div></div>
+      </div>
+
+      <div class="chart-row col-full">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div><div class="chart-title">Daily Visits vs Unique Visitors</div><div class="chart-sub">30-day trend</div></div>
+            <div class="chart-legend">
+              <div class="legend-dot" style="--c:var(--teal)">Total Visits</div>
+              <div class="legend-dot" style="--c:var(--blue)">Unique Visitors</div>
+              <div class="legend-dot" style="--c:var(--amber)">New Visitors</div>
+            </div>
+          </div>
+          <div class="chart-body"><canvas id="traffic-main" height="180"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-row col-2">
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">Traffic by Source</div><div class="chart-meta">Last 30 days</div></div>
+          <div class="chart-body"><canvas id="traffic-sources" height="180"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">Top Pages Visited</div><div class="chart-meta">by pageviews</div></div>
+          <div style="padding:4px 0 4px">
+            <table class="data-table">
+              <thead><tr><th>Page</th><th>Views</th><th>Avg Time</th><th>Bounce</th></tr></thead>
+              <tbody>
+                <tr><td>/deals</td><td>22,481</td><td>5m 12s</td><td><span class="pill pill-green">24%</span></td></tr>
+                <tr><td>/ (Home)</td><td>18,304</td><td>2m 48s</td><td><span class="pill pill-amber">41%</span></td></tr>
+                <tr><td>/deals/restaurant</td><td>11,882</td><td>6m 02s</td><td><span class="pill pill-green">22%</span></td></tr>
+                <tr><td>/vendor/signup</td><td>8,441</td><td>3m 55s</td><td><span class="pill pill-teal">31%</span></td></tr>
+                <tr><td>/r/[coupon]</td><td>6,920</td><td>1m 10s</td><td><span class="pill pill-red">68%</span></td></tr>
+                <tr><td>/deals/retail</td><td>5,201</td><td>5m 44s</td><td><span class="pill pill-green">27%</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-row col-full">
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">Hourly Traffic Heatmap</div><div class="chart-sub">Average visits per hour of day, last 30 days</div></div>
+          <div class="heatmap-labels" id="hm-labels"></div>
+          <div class="heatmap-grid" id="heatmap"></div>
+        </div>
+      </div>
+
+    </div><!-- /traffic -->
+
+
+    <!-- ══════════════════════════════════════════
+         REVENUE
+    ══════════════════════════════════════════ -->
+    <div class="section" id="section-revenue">
+      <div class="report-header">
+        <div><div class="report-title">Revenue & Sales Report</div><div class="report-sub">MRR, subscriptions, conversion funnel</div></div>
+      </div>
+
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi-card green"><div class="kpi-label">Monthly Recurring Revenue</div><div class="kpi-val">$5,840</div><div class="kpi-row2"><span class="kpi-change up">↑ 31.2%</span><span class="kpi-period">vs last month</span></div></div>
+        <div class="kpi-card amber"><div class="kpi-label">Paid Subscribers</div><div class="kpi-val">458</div><div class="kpi-row2"><span class="kpi-change up">↑ 28.4%</span><span class="kpi-period">vs last month</span></div></div>
+        <div class="kpi-card teal"><div class="kpi-label">Avg Revenue / Vendor</div><div class="kpi-val">$12.75</div><div class="kpi-row2"><span class="kpi-change up">↑ 4.3%</span><span class="kpi-period">vs last month</span></div></div>
+        <div class="kpi-card red"><div class="kpi-label">Monthly Churn Rate</div><div class="kpi-val">3.1%</div><div class="kpi-row2"><span class="kpi-change dn">↑ 0.4%</span><span class="kpi-period">vs last month</span></div></div>
+      </div>
+
+      <div class="chart-row col-2">
+        <div class="chart-card">
+          <div class="chart-header"><div><div class="chart-title">MRR Growth</div><div class="chart-sub">Monthly recurring revenue trend</div></div></div>
+          <div class="chart-body"><canvas id="rev-mrr" height="180"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><div><div class="chart-title">Subscription Breakdown</div><div class="chart-sub">By plan tier</div></div></div>
+          <div class="chart-body"><canvas id="rev-subs" height="180"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-row col-2">
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">Vendor Conversion Funnel</div><div class="chart-sub">Free → Basic → Premium</div></div>
+          <div class="funnel">
+            <div class="funnel-step"><div class="funnel-label"><span>Signed Up (Free)</span><span>1,248 vendors</span></div><div class="funnel-bar" style="background:var(--teal);width:100%">1,248</div></div>
+            <div class="funnel-step"><div class="funnel-label"><span>Generated First Coupon</span><span>842 vendors</span></div><div class="funnel-bar" style="background:var(--blue);width:67%">842</div></div>
+            <div class="funnel-step"><div class="funnel-label"><span>Active (Posted ≥1 Deal)</span><span>591 vendors</span></div><div class="funnel-bar" style="background:var(--amber);width:47%">591</div></div>
+            <div class="funnel-step"><div class="funnel-label"><span>Upgraded to Basic ($10)</span><span>274 vendors</span></div><div class="funnel-bar" style="background:var(--green);width:22%">274</div></div>
+            <div class="funnel-step"><div class="funnel-label"><span>Upgraded to Premium ($20)</span><span>184 vendors</span></div><div class="funnel-bar" style="background:var(--red);width:15%">184</div></div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">Recent Transactions</div><div class="chart-meta">last 10 payments</div></div>
+          <div style="padding:0 0 4px">
+            <table class="data-table">
+              <thead><tr><th>Vendor</th><th>Plan</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead>
+              <tbody id="tx-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /revenue -->
+
+
+    <!-- ══════════════════════════════════════════
+         DEALS
+    ══════════════════════════════════════════ -->
+    <div class="section" id="section-deals">
+      <div class="report-header">
+        <div><div class="report-title">Deal Performance Report</div><div class="report-sub">Impressions, clicks, CTR, and top-performing deals by category</div></div>
+      </div>
+
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi-card blue"><div class="kpi-label">Active Deals</div><div class="kpi-val">2,481</div><div class="kpi-row2"><span class="kpi-change up">↑ 14.2%</span><span class="kpi-period">vs last period</span></div></div>
+        <div class="kpi-card teal"><div class="kpi-label">Total Impressions</div><div class="kpi-val">184K</div><div class="kpi-row2"><span class="kpi-change up">↑ 22.8%</span><span class="kpi-period">vs last period</span></div></div>
+        <div class="kpi-card amber"><div class="kpi-label">Avg CTR</div><div class="kpi-val">11.4%</div><div class="kpi-row2"><span class="kpi-change up">↑ 1.2%</span><span class="kpi-period">vs last period</span></div></div>
+        <div class="kpi-card green"><div class="kpi-label">AI Coupons Generated</div><div class="kpi-val">6,104</div><div class="kpi-row2"><span class="kpi-change up">↑ 12.8%</span><span class="kpi-period">vs last period</span></div></div>
+      </div>
+
+      <div class="chart-row col-2">
+        <div class="chart-card">
+          <div class="chart-header"><div><div class="chart-title">Impressions vs Clicks</div><div class="chart-sub">Daily over 30 days</div></div><div class="chart-legend"><div class="legend-dot" style="--c:var(--teal)">Impressions</div><div class="legend-dot" style="--c:var(--amber)">Clicks</div></div></div>
+          <div class="chart-body"><canvas id="deals-impr" height="180"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><div><div class="chart-title">Deals by Category</div><div class="chart-sub">Active count + CTR</div></div></div>
+          <div class="chart-body"><canvas id="deals-cat" height="180"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-row col-full">
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">All Deals Performance Table</div><div class="chart-meta">sorted by redemptions</div></div>
+          <div style="padding:0 0 4px">
+            <table class="data-table" id="deals-table">
+              <thead><tr><th>#</th><th>Deal</th><th>Vendor</th><th>Category</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Redemptions</th><th>Status</th></tr></thead>
+              <tbody id="deals-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /deals -->
+
+
+    <!-- ══════════════════════════════════════════
+         VENDORS
+    ══════════════════════════════════════════ -->
+    <div class="section" id="section-vendors">
+      <div class="report-header">
+        <div><div class="report-title">Vendor Report</div><div class="report-sub">Sign-ups, activity, platform, churn</div></div>
+      </div>
+
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi-card green"><div class="kpi-label">Total Vendors</div><div class="kpi-val">1,248</div><div class="kpi-row2"><span class="kpi-change up">↑ 24.1%</span><span class="kpi-period">vs last month</span></div></div>
+        <div class="kpi-card teal"><div class="kpi-label">Active This Month</div><div class="kpi-val">591</div><div class="kpi-row2"><span class="kpi-change up">↑ 18.6%</span><span class="kpi-period">vs last month</span></div></div>
+        <div class="kpi-card amber"><div class="kpi-label">New This Month</div><div class="kpi-val">84</div><div class="kpi-row2"><span class="kpi-change up">↑ 31.3%</span><span class="kpi-period">vs last month</span></div></div>
+        <div class="kpi-card red"><div class="kpi-label">Churned This Month</div><div class="kpi-val">12</div><div class="kpi-row2"><span class="kpi-change dn">↑ 2</span><span class="kpi-period">vs last month</span></div></div>
+      </div>
+
+      <div class="chart-row col-2">
+        <div class="chart-card">
+          <div class="chart-header"><div><div class="chart-title">Vendor Sign-Ups</div><div class="chart-sub">New vendors per month</div></div></div>
+          <div class="chart-body"><canvas id="vendors-growth" height="180"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><div><div class="chart-title">Vendors by Platform</div></div></div>
+          <div class="mini-stats">
+            <div><div class="mini-stat"><span class="ms-label">Etsy Sellers</span><span class="ms-val">481 <span style="color:var(--muted);font-size:0.72rem;font-weight:400">(38.5%)</span></span></div><div class="ms-bar"><div class="ms-fill" style="width:38.5%;background:var(--amber)"></div></div></div>
+            <div><div class="mini-stat"><span class="ms-label">Local Restaurant</span><span class="ms-val">294 <span style="color:var(--muted);font-size:0.72rem;font-weight:400">(23.6%)</span></span></div><div class="ms-bar"><div class="ms-fill" style="width:23.6%;background:var(--red)"></div></div></div>
+            <div><div class="mini-stat"><span class="ms-label">Retail & Boutique</span><span class="ms-val">218 <span style="color:var(--muted);font-size:0.72rem;font-weight:400">(17.5%)</span></span></div><div class="ms-bar"><div class="ms-fill" style="width:17.5%;background:var(--blue)"></div></div></div>
+            <div><div class="mini-stat"><span class="ms-label">Services</span><span class="ms-val">162 <span style="color:var(--muted);font-size:0.72rem;font-weight:400">(13.0%)</span></span></div><div class="ms-bar"><div class="ms-fill" style="width:13%;background:var(--teal)"></div></div></div>
+            <div><div class="mini-stat"><span class="ms-label">Grocery & Produce</span><span class="ms-val">93 <span style="color:var(--muted);font-size:0.72rem;font-weight:400">(7.4%)</span></span></div><div class="ms-bar"><div class="ms-fill" style="width:7.4%;background:var(--green)"></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-row col-full">
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">Vendor Roster</div><div class="chart-meta">sorted by revenue contribution</div></div>
+          <div style="padding:0 0 4px">
+            <table class="data-table">
+              <thead><tr><th>Vendor</th><th>Category</th><th>Plan</th><th>Deals</th><th>Redemptions</th><th>Revenue</th><th>Joined</th><th>Status</th></tr></thead>
+              <tbody id="vendor-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /vendors -->
+
+
+    <!-- ══════════════════════════════════════════
+         REDEMPTIONS
+    ══════════════════════════════════════════ -->
+    <div class="section" id="section-redemptions">
+      <div class="report-header">
+        <div><div class="report-title">Coupon Redemptions Report</div><div class="report-sub">QR scans, code entries, by time of day, by category</div></div>
+      </div>
+
+      <div class="kpi-row" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi-card teal"><div class="kpi-label">Total Redemptions</div><div class="kpi-val">8,841</div><div class="kpi-row2"><span class="kpi-change up">↑ 19.4%</span><span class="kpi-period">vs last period</span></div></div>
+        <div class="kpi-card blue"><div class="kpi-label">QR Scan Redemptions</div><div class="kpi-val">5,204</div><div class="kpi-row2"><span class="kpi-change up">↑ 24.1%</span><span class="kpi-period">vs last period</span></div></div>
+        <div class="kpi-card amber"><div class="kpi-label">Code Entry Redemptions</div><div class="kpi-val">3,637</div><div class="kpi-row2"><span class="kpi-change up">↑ 12.8%</span><span class="kpi-period">vs last period</span></div></div>
+        <div class="kpi-card green"><div class="kpi-label">Etsy Click-Throughs</div><div class="kpi-val">2,118</div><div class="kpi-row2"><span class="kpi-change up">↑ 41.2%</span><span class="kpi-period">vs last period</span></div></div>
+      </div>
+
+      <div class="chart-row col-2">
+        <div class="chart-card">
+          <div class="chart-header"><div><div class="chart-title">Redemptions Over Time</div><div class="chart-sub">Daily QR + code redemptions</div></div><div class="chart-legend"><div class="legend-dot" style="--c:var(--teal)">QR Scans</div><div class="legend-dot" style="--c:var(--blue)">Code Entry</div></div></div>
+          <div class="chart-body"><canvas id="redeem-trend" height="180"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><div><div class="chart-title">Redemptions by Category</div></div></div>
+          <div class="chart-body"><canvas id="redeem-cat" height="180"></canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-row col-full">
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">Redemptions by Hour of Day</div><div class="chart-sub">Average per hour — shows peak deal redemption windows</div></div>
+          <div class="chart-body"><canvas id="redeem-hour" height="140"></canvas></div>
+        </div>
+      </div>
+
+    </div><!-- /redemptions -->
+
+
+    <!-- ══════════════════════════════════════════
+         ACTIVITY LOG
+    ══════════════════════════════════════════ -->
+    <div class="section" id="section-activity">
+      <div class="report-header">
+        <div><div class="report-title">Activity Log</div><div class="report-sub">All platform events — vendor sign-ups, deal posts, redemptions</div></div>
+      </div>
+      <div class="chart-card">
+        <div style="padding:0 0 4px">
+          <table class="data-table">
+            <thead><tr><th>Time</th><th>Event</th><th>Entity</th><th>Detail</th><th>Type</th></tr></thead>
+            <tbody id="activity-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /shell -->
+
+
+<script>
+// ── NAVIGATION ────────────────────────────────────────
+const TITLES = {overview:'Platform Overview',traffic:'User Traffic',revenue:'Revenue & Sales',deals:'Deal Performance',vendors:'Vendors',redemptions:'Redemptions',activity:'Activity Log'};
+
+function nav(el, page) {
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('section-'+page).classList.add('active');
+  document.getElementById('page-title').textContent = TITLES[page];
+  setTimeout(()=>drawChartsForPage(page), 50);
+}
+
+function setRange(btn, range) {
+  document.querySelectorAll('.dr-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  refreshData();
+}
+
+// ── SEED & UTILITIES ──────────────────────────────────
+function rand(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+function randFloat(min,max,dp=1){ return parseFloat((Math.random()*(max-min)+min).toFixed(dp)); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+
+function refreshData(){
+  const btn = document.querySelector('.top-btn');
+  const orig = btn.textContent;
+  btn.textContent = '⟳ Loading…';
+  setTimeout(()=>{ btn.textContent = orig; drawAllCharts(); updateTimestamp(); }, 800);
+}
+function updateTimestamp(){
+  document.getElementById('last-updated').textContent = 'Updated just now';
+}
+function exportReport(){
+  const btn = document.querySelector('.top-btn.accent');
+  btn.textContent = '✓ Exported!';
+  setTimeout(()=>btn.textContent='⬇ Export CSV', 2000);
+}
+
+// ── SPARKLINES ────────────────────────────────────────
+function drawSparkline(id, data, color) {
+  const canvas = document.getElementById(id);
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth || 200;
+  canvas.height = 28;
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0,0,w,h);
+  const mn = Math.min(...data), mx = Math.max(...data);
+  const pts = data.map((v,i)=>({ x: i/(data.length-1)*w, y: h - (v-mn)/(mx-mn||1)*(h-4)-2 }));
+  // fill
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, h);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x, h);
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0, color.replace(')',',0.25)').replace('rgb','rgba'));
+  grad.addColorStop(1, 'transparent');
+  ctx.fillStyle = grad; ctx.fill();
+  // line
+  ctx.beginPath();
+  pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+// ── MAIN LINE CHART ───────────────────────────────────
+function drawLineChart(id, datasets, labels, height=160) {
+  const canvas = document.getElementById(id);
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth || 600;
+  canvas.height = height;
+  const w = canvas.width, h = canvas.height;
+  const pad = { l:44, r:16, t:12, b:28 };
+  const cw = w-pad.l-pad.r, ch = h-pad.t-pad.b;
+  ctx.clearRect(0,0,w,h);
+
+  const allVals = datasets.flatMap(d=>d.data);
+  const mn=Math.min(...allVals)*0.9, mx=Math.max(...allVals)*1.05;
+
+  // grid
+  ctx.strokeStyle='rgba(255,255,255,0.04)'; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y = pad.t + ch - (i/4)*ch;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(pad.l+cw,y); ctx.stroke();
+    const v = mn+(mx-mn)*(i/4);
+    ctx.fillStyle='#4A6A8A'; ctx.font='10px JetBrains Mono';
+    ctx.textAlign='right'; ctx.fillText(Math.round(v).toLocaleString(), pad.l-6, y+3.5);
+  }
+
+  // x labels
+  ctx.fillStyle='#4A6A8A'; ctx.font='10px JetBrains Mono'; ctx.textAlign='center';
+  const step = Math.max(1,Math.floor(labels.length/6));
+  labels.forEach((l,i)=>{ if(i%step===0){ const x=pad.l+(i/(labels.length-1))*cw; ctx.fillText(l,x,h-5); }});
+
+  // lines + fills
+  datasets.forEach(ds=>{
+    const pts = ds.data.map((v,i)=>({
+      x: pad.l+(i/(ds.data.length-1))*cw,
+      y: pad.t+ch-(v-mn)/(mx-mn)*ch
+    }));
+    // fill
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pad.t+ch);
+    pts.forEach(p=>ctx.lineTo(p.x,p.y));
+    ctx.lineTo(pts[pts.length-1].x, pad.t+ch);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0,pad.t,0,pad.t+ch);
+    g.addColorStop(0, ds.color.replace(')',',0.15)').replace('#','').length>6 ? ds.color.replace(')',',0.15)') : ds.color+'26');
+    g.addColorStop(1,'transparent');
+    ctx.fillStyle = g; ctx.fill();
+    // line
+    ctx.beginPath();
+    pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+    ctx.strokeStyle=ds.color; ctx.lineWidth=1.8; ctx.lineJoin='round'; ctx.stroke();
+    // dots at ends
+    [pts[0],pts[pts.length-1]].forEach(p=>{
+      ctx.beginPath(); ctx.arc(p.x,p.y,3,0,Math.PI*2);
+      ctx.fillStyle=ds.color; ctx.fill();
+    });
+  });
+}
+
+// ── BAR CHART ─────────────────────────────────────────
+function drawBarChart(id, data, labels, colors, height=180) {
+  const canvas = document.getElementById(id);
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth||400;
+  canvas.height = height;
+  const w=canvas.width, h=canvas.height;
+  const pad={l:44,r:16,t:12,b:28};
+  const cw=w-pad.l-pad.r, ch=h-pad.t-pad.b;
+  ctx.clearRect(0,0,w,h);
+  const mx=Math.max(...data.flat())*1.1;
+  const isGrouped = Array.isArray(data[0]);
+  const n = labels.length;
+  const bw = isGrouped ? cw/n/data.length*0.7 : cw/n*0.6;
+  const gap = cw/n;
+
+  ctx.strokeStyle='rgba(255,255,255,0.04)'; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y=pad.t+ch-(i/4)*ch;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(pad.l+cw,y); ctx.stroke();
+    ctx.fillStyle='#4A6A8A'; ctx.font='10px JetBrains Mono'; ctx.textAlign='right';
+    ctx.fillText(Math.round(mx*(i/4)).toLocaleString(), pad.l-5, y+3.5);
+  }
+  ctx.fillStyle='#4A6A8A'; ctx.font='10px JetBrains Mono'; ctx.textAlign='center';
+  labels.forEach((l,i)=>ctx.fillText(l, pad.l+gap*i+gap/2, h-5));
+
+  if(isGrouped){
+    data.forEach((series,si)=>{
+      series.forEach((v,i)=>{
+        const x = pad.l + gap*i + (si+0.5)*bw + si*2;
+        const bh = (v/mx)*ch;
+        const y = pad.t+ch-bh;
+        const clr = Array.isArray(colors)?colors[si]:colors;
+        ctx.fillStyle=clr; ctx.beginPath();
+        ctx.roundRect(x,y,bw,bh,2); ctx.fill();
+      });
+    });
+  } else {
+    data.forEach((v,i)=>{
+      const x = pad.l + gap*i + gap/2 - bw/2;
+      const bh=(v/mx)*ch; const y=pad.t+ch-bh;
+      const clr = Array.isArray(colors)?colors[i]:colors;
+      const g=ctx.createLinearGradient(0,y,0,y+bh);
+      g.addColorStop(0,clr); g.addColorStop(1,clr+'88');
+      ctx.fillStyle=g; ctx.beginPath();
+      ctx.roundRect(x,y,bw,bh,3); ctx.fill();
+    });
+  }
+}
+
+// ── DONUT ─────────────────────────────────────────────
+function drawDonut(id, data, colors) {
+  const canvas=document.getElementById(id);
+  if(!canvas) return;
+  const ctx=canvas.getContext('2d');
+  const w=canvas.width||110, h=canvas.height||110;
+  ctx.clearRect(0,0,w,h);
+  const cx=w/2, cy=h/2, r=w*0.43, ir=w*0.27;
+  const total=data.reduce((a,b)=>a+b,0);
+  let start=-Math.PI/2;
+  data.forEach((v,i)=>{
+    const angle=(v/total)*Math.PI*2;
+    ctx.beginPath(); ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,start,start+angle);
+    ctx.arc(cx,cy,ir,start+angle,start,true);
+    ctx.closePath();
+    ctx.fillStyle=colors[i]; ctx.fill();
+    start+=angle;
+  });
+  // center hole bg
+  ctx.beginPath(); ctx.arc(cx,cy,ir-1,0,Math.PI*2);
+  ctx.fillStyle='#0D1520'; ctx.fill();
+}
+
+// ── HEATMAP ─────────────────────────────────────────
+function drawHeatmap(){
+  const container=document.getElementById('heatmap');
+  const labels=document.getElementById('hm-labels');
+  if(!container) return;
+  container.innerHTML=''; labels.innerHTML='';
+  const hrs = Array.from({length:24},(_,i)=>i);
+  const vals = hrs.map(h=>{
+    // morning peak, lunch, afternoon, evening peaks
+    if(h>=11&&h<=13) return rand(180,250);
+    if(h>=17&&h<=20) return rand(200,280);
+    if(h>=8&&h<=10) return rand(100,160);
+    if(h>=0&&h<=5) return rand(10,40);
+    return rand(50,130);
+  });
+  const mx=Math.max(...vals);
+  hrs.forEach((h,i)=>{
+    const cell=document.createElement('div');
+    cell.className='heat-cell';
+    const intensity=vals[i]/mx;
+    const r=Math.round(lerp(13,0,intensity));
+    const g=Math.round(lerp(21,212,intensity));
+    const b=Math.round(lerp(32,184,intensity));
+    cell.style.background=`rgba(${r},${g},${b},${0.15+intensity*0.85})`;
+    cell.title=`${h}:00 — avg ${vals[i]} visits`;
+    container.appendChild(cell);
+    const lbl=document.createElement('div');
+    lbl.className='hm-label';
+    lbl.textContent=h%3===0?`${h}h`:'';
+    labels.appendChild(lbl);
+  });
+}
+
+// ── POPULATE TABLES ───────────────────────────────────
+const DEALS_DATA = [
+  {deal:'$5 OFF Slice + Drink',vendor:"Joe's Pizza",cat:'Restaurant',imp:1482,clk:281,red:231,status:'active'},
+  {deal:'50% OFF Summer Sale',vendor:'Dahlia Boutique',cat:'Retail',imp:1104,clk:198,red:148,status:'active'},
+  {deal:'$15 OFF First Cut',vendor:'Cuts & Style',cat:'Service',imp:882,clk:138,red:110,status:'active'},
+  {deal:'20% OFF Candles',vendor:'SunflowerStudio',cat:'Etsy',imp:744,clk:104,red:81,status:'active'},
+  {deal:'Buy 2 Get 1 Free',vendor:'Green Grocer MD',cat:'Grocery',imp:698,clk:94,red:72,status:'active'},
+  {deal:'$8 Lunch Combo',vendor:"Maria's Kitchen",cat:'Restaurant',imp:612,clk:78,red:61,status:'active'},
+  {deal:'30% OFF Handmade Bags',vendor:'CraftedByLena',cat:'Etsy',imp:540,clk:68,red:52,status:'paused'},
+  {deal:'Free Oil Check',vendor:'AutoCare Plus',cat:'Service',imp:481,clk:58,red:44,status:'active'},
+  {deal:'$10 OFF $50+ Order',vendor:'Bloom Florist',cat:'Retail',imp:412,clk:48,red:36,status:'active'},
+  {deal:'BOGO Coffee',vendor:'The Daily Grind',cat:'Restaurant',imp:384,clk:44,red:31,status:'expired'},
+];
+
+function buildDealsTable(){
+  const tbody=document.getElementById('deals-tbody');
+  if(!tbody) return;
+  tbody.innerHTML = DEALS_DATA.map((d,i)=>{
+    const ctr=((d.clk/d.imp)*100).toFixed(1);
+    const ctrClass = parseFloat(ctr)>12?'pill-green':parseFloat(ctr)>9?'pill-teal':'pill-amber';
+    const sBadge = d.status==='active'?'pill-green':d.status==='paused'?'pill-amber':'pill-red';
+    return `<tr>
+      <td><span style="color:var(--muted)">${String(i+1).padStart(2,'0')}</span></td>
+      <td><strong style="color:var(--white)">${d.deal}</strong></td>
+      <td>${d.vendor}</td>
+      <td><span class="pill pill-teal">${d.cat}</span></td>
+      <td>${d.imp.toLocaleString()}</td>
+      <td>${d.clk.toLocaleString()}</td>
+      <td><span class="pill ${ctrClass}">${ctr}%</span></td>
+      <td><strong style="color:var(--white)">${d.red}</strong></td>
+      <td><span class="pill ${sBadge}">${d.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+const VENDOR_DATA=[
+  {name:"Joe's Pizza",cat:'Restaurant',plan:'Premium',deals:8,red:412,rev:'$20',joined:'Jan 2026',status:'active'},
+  {name:'Dahlia Boutique',cat:'Retail',plan:'Premium',deals:5,red:288,rev:'$20',joined:'Jan 2026',status:'active'},
+  {name:'SunflowerStudio',cat:'Etsy',plan:'Basic',deals:12,red:204,rev:'$10',joined:'Feb 2026',status:'active'},
+  {name:'Cuts & Style',cat:'Service',plan:'Premium',deals:4,red:192,rev:'$20',joined:'Feb 2026',status:'active'},
+  {name:'Green Grocer MD',cat:'Grocery',plan:'Basic',deals:6,red:148,rev:'$10',joined:'Feb 2026',status:'active'},
+  {name:"Maria's Kitchen",cat:'Restaurant',plan:'Basic',deals:3,red:122,rev:'$10',joined:'Mar 2026',status:'active'},
+  {name:'CraftedByLena',cat:'Etsy',plan:'Free',deals:2,red:88,rev:'$0',joined:'Mar 2026',status:'active'},
+  {name:'AutoCare Plus',cat:'Service',plan:'Premium',deals:3,red:81,rev:'$20',joined:'Mar 2026',status:'active'},
+  {name:'Bloom Florist',cat:'Retail',plan:'Basic',deals:2,red:64,rev:'$10',joined:'Mar 2026',status:'trial'},
+  {name:'The Daily Grind',cat:'Restaurant',plan:'Free',deals:1,red:31,rev:'$0',joined:'Mar 2026',status:'active'},
+];
+function buildVendorTable(){
+  const tbody=document.getElementById('vendor-tbody');
+  if(!tbody) return;
+  tbody.innerHTML = VENDOR_DATA.map(v=>{
+    const pc = v.plan==='Premium'?'pill-green':v.plan==='Basic'?'pill-teal':'pill-amber';
+    const sc = v.status==='active'?'pill-green':v.status==='trial'?'pill-amber':'pill-red';
+    return `<tr>
+      <td><strong style="color:var(--white)">${v.name}</strong></td>
+      <td><span class="pill pill-blue">${v.cat}</span></td>
+      <td><span class="pill ${pc}">${v.plan}</span></td>
+      <td>${v.deals}</td><td>${v.red}</td>
+      <td style="color:var(--green);font-weight:600;font-family:var(--mono)">${v.rev}/mo</td>
+      <td style="font-family:var(--mono);font-size:0.72rem;color:var(--muted)">${v.joined}</td>
+      <td><span class="pill ${sc}">${v.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+const TX_DATA=[
+  {vendor:"Joe's Pizza",plan:'Premium',amt:'$20.00',date:'Mar 8',status:'paid'},
+  {vendor:'Dahlia Boutique',plan:'Premium',amt:'$20.00',date:'Mar 8',status:'paid'},
+  {vendor:'Cuts & Style',plan:'Premium',amt:'$20.00',date:'Mar 7',status:'paid'},
+  {vendor:'AutoCare Plus',plan:'Premium',amt:'$20.00',date:'Mar 7',status:'paid'},
+  {vendor:'SunflowerStudio',plan:'Basic',amt:'$10.00',date:'Mar 6',status:'paid'},
+  {vendor:'Green Grocer MD',plan:'Basic',amt:'$10.00',date:'Mar 6',status:'paid'},
+  {vendor:"Maria's Kitchen",plan:'Basic',amt:'$10.00',date:'Mar 5',status:'paid'},
+  {vendor:'Bloom Florist',plan:'Basic',amt:'$10.00',date:'Mar 5',status:'pending'},
+  {vendor:'CraftedByLena',plan:'Free',amt:'$0.00',date:'Mar 4',status:'na'},
+  {vendor:'The Daily Grind',plan:'Free',amt:'$0.00',date:'Mar 4',status:'na'},
+];
+function buildTxTable(){
+  const tbody=document.getElementById('tx-table');
+  if(!tbody) return;
+  tbody.innerHTML=TX_DATA.map(t=>{
+    const pc=t.plan==='Premium'?'pill-green':t.plan==='Basic'?'pill-teal':'pill-amber';
+    const sc=t.status==='paid'?'pill-green':t.status==='pending'?'pill-amber':'pill-red';
+    return `<tr>
+      <td><strong style="color:var(--white)">${t.vendor}</strong></td>
+      <td><span class="pill ${pc}">${t.plan}</span></td>
+      <td style="font-family:var(--mono);color:var(--green);font-weight:600">${t.amt}</td>
+      <td style="font-family:var(--mono);font-size:0.72rem;color:var(--muted)">${t.date}</td>
+      <td><span class="pill ${sc}">${t.status==='na'?'—':t.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── ACTIVITY LOG ─────────────────────────────────────
+const ACTIVITY_EVENTS=[
+  {time:'2m ago',event:'Deal Redeemed',entity:'Joe\'s Pizza',detail:'QR scan · Code PMMY-JP5X2R',type:'redemption'},
+  {time:'4m ago',event:'New Vendor',entity:'PetalCraft Co.',detail:'Signed up free · Category: Etsy',type:'signup'},
+  {time:'7m ago',event:'Coupon Generated',entity:'Bloom Florist',detail:'$15 OFF Fresh Bouquet · Premium',type:'coupon'},
+  {time:'12m ago',event:'Plan Upgraded',entity:'SunflowerStudio',detail:'Free → Basic ($10/mo)',type:'upgrade'},
+  {time:'15m ago',event:'Deal Redeemed',entity:'Dahlia Boutique',detail:'Code entry · PMMY-DB50F',type:'redemption'},
+  {time:'18m ago',event:'Deal Redeemed',entity:'Cuts & Style',detail:'QR scan · Code PMMY-CS15N',type:'redemption'},
+  {time:'24m ago',event:'New Vendor',entity:'Riverside Bakery',detail:'Signed up free · Category: Restaurant',type:'signup'},
+  {time:'31m ago',event:'Coupon Generated',entity:'AutoCare Plus',detail:'Free Oil Check · Premium',type:'coupon'},
+  {time:'38m ago',event:'Deal Published',entity:'Green Grocer MD',detail:'BOGO Strawberries · Live on feed',type:'deal'},
+  {time:'45m ago',event:'Deal Redeemed',entity:"Joe's Pizza",detail:'QR scan · Code PMMY-JP8XR4',type:'redemption'},
+  {time:'52m ago',event:'Plan Upgraded',entity:'AutoCare Plus',detail:'Basic → Premium ($20/mo)',type:'upgrade'},
+  {time:'1h ago',event:'Etsy Click-Through',entity:'CraftedByLena',detail:'2 Etsy visits via PMMY-LNA12',type:'etsy'},
+  {time:'1h ago',event:'Deal Redeemed',entity:"Maria's Kitchen",detail:'Code entry · PMMY-MK8LN',type:'redemption'},
+  {time:'2h ago',event:'New Vendor',entity:'Harbour View Spa',detail:'Signed up free · Category: Service',type:'signup'},
+  {time:'2h ago',event:'Coupon Generated',entity:'Bloom Florist',detail:'Spring Special · Basic',type:'coupon'},
+];
+const ACTIVITY_TYPE_CFG={
+  redemption:{icon:'📲',bg:'rgba(0,212,184,0.12)',label:'pill-teal'},
+  signup:{icon:'🏪',bg:'rgba(34,197,94,0.1)',label:'pill-green'},
+  coupon:{icon:'⚡',bg:'rgba(255,184,0,0.1)',label:'pill-amber'},
+  upgrade:{icon:'⬆',bg:'rgba(59,130,246,0.12)',label:'pill-blue'},
+  deal:{icon:'🎫',bg:'rgba(255,77,109,0.1)',label:'pill-red'},
+  etsy:{icon:'🏷',bg:'rgba(245,100,30,0.1)',label:'pill-amber'},
+};
+function buildActivityTable(){
+  const tbody=document.getElementById('activity-tbody');
+  if(!tbody) return;
+  tbody.innerHTML=ACTIVITY_EVENTS.map(e=>{
+    const cfg=ACTIVITY_TYPE_CFG[e.type];
+    return `<tr>
+      <td style="font-family:var(--mono);font-size:0.7rem;color:var(--muted)">${e.time}</td>
+      <td><span class="pill ${cfg.label}">${e.event}</span></td>
+      <td><strong style="color:var(--white)">${e.entity}</strong></td>
+      <td style="color:var(--muted);font-size:0.76rem">${e.detail}</td>
+      <td><span style="font-size:1.1rem">${cfg.icon}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── LIVE FEED ─────────────────────────────────────────
+const FEED_MSGS=[
+  {icon:'📲',bg:'rgba(0,212,184,0.12)',text:'<strong>Joe\'s Pizza</strong> coupon redeemed via QR scan'},
+  {icon:'🏪',bg:'rgba(34,197,94,0.1)',text:'New vendor <strong>PetalCraft Co.</strong> signed up'},
+  {icon:'⚡',bg:'rgba(255,184,0,0.1)',text:'<strong>Bloom Florist</strong> generated AI coupon'},
+  {icon:'⬆',bg:'rgba(59,130,246,0.12)',text:'<strong>SunflowerStudio</strong> upgraded Free → Basic'},
+  {icon:'📲',bg:'rgba(0,212,184,0.12)',text:'<strong>Dahlia Boutique</strong> deal redeemed'},
+  {icon:'🏷',bg:'rgba(245,100,30,0.1)',text:'<strong>CraftedByLena</strong> — 2 Etsy click-throughs'},
+];
+let feedIdx=0;
+function buildLiveFeed(){
+  const feed=document.getElementById('live-feed');
+  if(!feed) return;
+  feed.innerHTML = FEED_MSGS.map((m,i)=>`
+    <div class="activity-item">
+      <div class="act-icon" style="background:${m.bg}">${m.icon}</div>
+      <div class="act-text">${m.text}</div>
+      <div class="act-time">${['just now','1m','2m','4m','6m','8m'][i]} ago</div>
+    </div>`).join('');
+}
+
+// Rotate feed
+function rotateFeed(){
+  const feed=document.getElementById('live-feed');
+  if(!feed) return;
+  const items=feed.querySelectorAll('.activity-item');
+  if(!items.length) return;
+  items[0].remove();
+  const m=FEED_MSGS[feedIdx%FEED_MSGS.length]; feedIdx++;
+  const div=document.createElement('div');
+  div.className='activity-item';
+  div.style.animation='fadeIn 0.4s ease';
+  div.innerHTML=`<div class="act-icon" style="background:${m.bg}">${m.icon}</div><div class="act-text">${m.text}</div><div class="act-time">just now</div>`;
+  feed.appendChild(div);
+}
+setInterval(rotateFeed, 3200);
+
+// Pulse live count
+setInterval(()=>{
+  const el=document.getElementById('live-count');
+  if(el) el.textContent = rand(42,56);
+}, 4000);
+
+// ── DRAW ALL CHARTS ───────────────────────────────────
+function makeLabels30(){return Array.from({length:30},(_,i)=>{ const d=new Date(); d.setDate(d.getDate()-29+i); return `${d.getMonth()+1}/${d.getDate()}`; });}
+function makeMonths(){return ['Sep','Oct','Nov','Dec','Jan','Feb','Mar'];}
+
+function drawChartsForPage(page){
+  if(page==='overview'||page==='traffic'){
+    const labels=makeLabels30();
+    const visits=labels.map((_,i)=>rand(2000,4500)+i*30);
+    const unique=visits.map(v=>Math.floor(v*randFloat(0.55,0.68)));
+    drawLineChart('overview-traffic',[
+      {data:visits,color:'#00D4B8'},
+      {data:unique,color:'#FFB800'}
+    ],labels,160);
+    drawDonut('overview-donut',[34,22,18,14,12],['#00D4B8','#FFB800','#3B82F6','#FF4D6D','#22C55E']);
+    drawDonut('overview-rev-donut',[4180,1660,0],['#22C55E','#FFB800','#4A6A8A']);
+  }
+  if(page==='traffic'){
+    const labels=makeLabels30();
+    const visits=labels.map((_,i)=>rand(2000,4500)+i*30);
+    const unique=visits.map(v=>Math.floor(v*randFloat(0.55,0.68)));
+    const newv=unique.map(v=>Math.floor(v*randFloat(0.3,0.45)));
+    drawLineChart('traffic-main',[
+      {data:visits,color:'#00D4B8'},
+      {data:unique,color:'#3B82F6'},
+      {data:newv,color:'#FFB800'}
+    ],labels,180);
+    drawBarChart('traffic-sources',
+      [34000,18200,14800,11600,9800],
+      ['Direct','Reddit','Facebook','TikTok','Other'],
+      ['#00D4B8','#FF4500','#1877F2','#000000','#22C55E'],180
+    );
+    drawHeatmap();
+  }
+  if(page==='revenue'){
+    const months=makeMonths();
+    const mrr=months.map((_,i)=>1200+i*700+rand(-100,200));
+    drawBarChart('rev-mrr',mrr,months,'#22C55E',180);
+    drawBarChart('rev-subs',[
+      [3,10,18,28,38,52,65],
+      [8,22,44,68,92,128,168]
+    ],months,['#FFB800','#22C55E'],180);
+  }
+  if(page==='deals'){
+    const labels=makeLabels30();
+    const imp=labels.map((_,i)=>rand(4000,8000)+i*80);
+    const clk=imp.map(v=>Math.floor(v*randFloat(0.09,0.14)));
+    drawLineChart('deals-impr',[
+      {data:imp,color:'#00D4B8'},
+      {data:clk,color:'#FFB800'}
+    ],labels,180);
+    drawBarChart('deals-cat',
+      [284,156,98,72,81],
+      ['Restaurant','Retail','Service','Grocery','Etsy'],
+      ['#FF4D6D','#3B82F6','#00D4B8','#22C55E','#FFB800'],180
+    );
+    buildDealsTable();
+  }
+  if(page==='vendors'){
+    const months=makeMonths();
+    const signups=months.map((_,i)=>rand(20,50)+i*6);
+    drawBarChart('vendors-growth',signups,months,'#22C55E',180);
+    buildVendorTable();
+  }
+  if(page==='redemptions'){
+    const labels=makeLabels30();
+    const qr=labels.map((_,i)=>rand(120,280)+i*4);
+    const code=labels.map((_,i)=>rand(80,180)+i*3);
+    drawLineChart('redeem-trend',[
+      {data:qr,color:'#00D4B8'},
+      {data:code,color:'#3B82F6'}
+    ],labels,180);
+    drawBarChart('redeem-cat',
+      [3104,2108,1482,1242,905],
+      ['Restaurant','Retail','Etsy','Service','Grocery'],
+      ['#FF4D6D','#3B82F6','#FFB800','#00D4B8','#22C55E'],180
+    );
+    // hourly
+    const hrLabels=Array.from({length:24},(_,i)=>`${i}h`);
+    const hrData=hrLabels.map((_,i)=>{
+      if(i>=11&&i<=13) return rand(180,260);
+      if(i>=17&&i<=20) return rand(200,300);
+      if(i>=8&&i<=10) return rand(100,160);
+      if(i>=0&&i<=5) return rand(8,30);
+      return rand(40,120);
+    });
+    drawBarChart('redeem-hour',hrData,hrLabels,'#00D4B8',140);
+  }
+  if(page==='activity') buildActivityTable();
+}
+
+function drawAllCharts(){
+  const labels=makeLabels30();
+  const visits=labels.map((_,i)=>rand(2000,4500)+i*30);
+  const unique=visits.map(v=>Math.floor(v*randFloat(0.55,0.68)));
+  // sparklines
+  drawSparkline('spk-visits',visits.slice(-12),'#00D4B8');
+  drawSparkline('spk-vendors',labels.slice(-12).map((_,i)=>280+i*3),'#22C55E');
+  drawSparkline('spk-rev',labels.slice(-12).map((_,i)=>4200+i*130),'#FFB800');
+  drawSparkline('spk-coupons',labels.slice(-12).map((_,i)=>4800+i*90),'#3B82F6');
+  drawSparkline('spk-rate',labels.slice(-12).map((_,i)=>8+Math.sin(i)*0.4),'#FF4D6D');
+  // overview charts
+  drawLineChart('overview-traffic',[{data:visits,color:'#00D4B8'},{data:unique,color:'#FFB800'}],labels,160);
+  drawDonut('overview-donut',[34,22,18,14,12],['#00D4B8','#FFB800','#3B82F6','#FF4D6D','#22C55E']);
+  drawDonut('overview-rev-donut',[4180,1660,0],['#22C55E','#FFB800','#4A6A8A']);
+  buildLiveFeed();
+  buildTxTable();
+}
+
+// Init
+window.addEventListener('load',()=>{
+  drawAllCharts();
+  buildActivityTable();
+  updateTimestamp();
+});
+window.addEventListener('resize', drawAllCharts);
+</script>
+</body>
+</html>

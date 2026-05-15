@@ -32,4 +32,4 @@ export async function generateUniqueCode(
 }
 
 export const REDEMPTION_URL = (code: string) =>
-  `https://pmmy.com/r/${code}`;
+  `${process.env.NEXT_PUBLIC_APP_URL || 'https://pmmyrelaunch.vercel.app'}/r/${code}`;

@@ -122,7 +122,7 @@ function buildHtml(body: RenderBody, qrSvg: string): string {
     <div class="bottom">
       <div>
         ${time_range ? `<div class="time">⏰ ${esc(time_range)}</div>` : ''}
-        <div class="url">pmmy.com/r/${esc(coupon_code)}</div>
+        <div class="url">pmmyrelaunch.vercel.app/r/${esc(coupon_code)}</div>
       </div>
       ${qr}
     </div>
@@ -195,7 +195,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'coupon_code required' }, { status: 400 });
   }
 
-  const redemptionUrl = `https://pmmy.com/r/${body.coupon_code}`;
+  const redemptionUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://pmmyrelaunch.vercel.app'}/r/${body.coupon_code}`;
 
   const qrRaw = await QRCode.toString(redemptionUrl, {
     type: 'svg', margin: 0,
