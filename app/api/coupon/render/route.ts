@@ -220,9 +220,19 @@ export async function POST(request: NextRequest) {
 
   try {
     if (process.env.NODE_ENV === 'production') {
-      const chromium = (await import('@sparticuz/chromium')).default;
+      const chromium = (await import('@sparticuz/chromium-min')).default;
       chromium.setGraphicsMode = false;
-      executablePath = await chromium.executablePath();
+      // Pack contains chromium binary + al2023 system libraries; cached in /tmp
+      const packUrl =
+        process.env.CHROMIUM_REMOTE_EXEC_PATH ||
+        'https://github.com/Sparticuz/chromium/releases/download/v131.0.0/chromium-v131.0.0-pack.tar';
+      executablePath = await chromium.executablePath(packUrl);
+      // Ensure al2023 libraries extracted by the pack are on the linker path
+      process.env.LD_LIBRARY_PATH = [
+        '/tmp/al2023/lib',
+        '/tmp/al2023/lib64',
+        process.env.LD_LIBRARY_PATH,
+      ].filter(Boolean).join(':');
       launchArgs = [...chromium.args, ...launchArgs];
     } else {
       executablePath = process.env.CHROME_EXECUTABLE_PATH
