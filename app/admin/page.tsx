@@ -34,7 +34,6 @@ interface ReportData {
 
 type Section = 'overview' | 'traffic' | 'revenue' | 'deals' | 'vendors' | 'redemptions' | 'activity';
 
-const ADMIN_KEY = process.env.NEXT_PUBLIC_ADMIN_KEY || '';
 
 const SECTION_TITLES: Record<Section, string> = {
   overview: 'Platform Overview', traffic: 'User Traffic', revenue: 'Revenue & Sales',
@@ -194,10 +193,8 @@ export default function AdminDashboard() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/reports?range=${range}`, {
-        headers: { 'x-admin-key': ADMIN_KEY },
-      });
-      if (res.status === 403) { setError('Access denied. Check NEXT_PUBLIC_ADMIN_KEY.'); return; }
+      const res = await fetch(`/api/admin/reports?range=${range}`);
+      if (res.status === 403) { window.location.href = '/admin/login'; return; }
       if (!res.ok) throw new Error('Failed to load');
       setData(await res.json());
       setLastUpdated(new Date().toLocaleTimeString());
@@ -320,9 +317,20 @@ export default function AdminDashboard() {
           <div style={{ fontSize:'0.6rem', color:'rgba(255,255,255,0.3)', fontFamily:'monospace', marginTop:2 }}>total redemptions</div>
         </div>
 
-        <div style={{ padding:'14px 18px', borderTop:'1px solid rgba(255,255,255,0.07)' }}>
-          <div style={{ fontSize:'0.7rem', fontWeight:700, color:'#fff' }}>Admin</div>
-          <div style={{ fontSize:'0.62rem', color:'rgba(255,255,255,0.3)', fontFamily:'monospace' }}>{process.env.NEXT_PUBLIC_ADMIN_KEY ? 'Authenticated' : ''}</div>
+        <div style={{ padding:'14px 18px', borderTop:'1px solid rgba(255,255,255,0.07)', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+          <div>
+            <div style={{ fontSize:'0.7rem', fontWeight:700, color:'#fff' }}>Admin</div>
+            <div style={{ fontSize:'0.62rem', color:'rgba(255,255,255,0.3)', fontFamily:'monospace' }}>Authenticated</div>
+          </div>
+          <button
+            onClick={async () => {
+              await fetch('/api/admin/auth/logout', { method: 'POST' });
+              window.location.href = '/admin/login';
+            }}
+            style={{ padding:'5px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.1)', background:'transparent', color:'rgba(255,255,255,0.4)', fontSize:'0.68rem', cursor:'pointer', fontFamily:'monospace' }}
+          >
+            Log out
+          </button>
         </div>
       </div>
 

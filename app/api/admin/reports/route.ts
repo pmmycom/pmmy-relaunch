@@ -1,16 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import jwt from 'jsonwebtoken';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
 );
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || '';
+const JWT_SECRET = process.env.JWT_SECRET || 'change-in-production';
 
 function verifyAdmin(request: NextRequest): boolean {
-  const key = request.headers.get('x-admin-key');
-  return key === process.env.ADMIN_SECRET_KEY;
+  const token = request.cookies.get('pmmy-admin-session')?.value;
+  if (!token) return false;
+  try {
+    const payload = jwt.verify(token, JWT_SECRET) as { role?: string };
+    return payload.role === 'admin';
+  } catch {
+    return false;
+  }
 }
 
 function dateFrom(range: string): Date {
