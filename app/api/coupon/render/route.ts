@@ -220,13 +220,9 @@ export async function POST(request: NextRequest) {
 
   try {
     if (process.env.NODE_ENV === 'production') {
-      const chromium = (await import('@sparticuz/chromium-min')).default;
+      const chromium = (await import('@sparticuz/chromium')).default;
       chromium.setGraphicsMode = false;
-      // Binary is downloaded from GitHub releases to /tmp and cached between invocations
-      const remoteUrl =
-        process.env.CHROMIUM_REMOTE_EXEC_PATH ||
-        'https://github.com/Sparticuz/chromium/releases/download/v131.0.0/chromium-v131.0.0-pack.tar';
-      executablePath = await chromium.executablePath(remoteUrl);
+      executablePath = await chromium.executablePath();
       launchArgs = [...chromium.args, ...launchArgs];
     } else {
       executablePath = process.env.CHROME_EXECUTABLE_PATH
