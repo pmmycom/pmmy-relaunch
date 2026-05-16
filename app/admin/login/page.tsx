@@ -1,10 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 
 export default function AdminLogin() {
-  const router = useRouter();
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading]   = useState(false);
@@ -21,7 +19,7 @@ export default function AdminLogin() {
         body: JSON.stringify({ email, password }),
       });
       if (res.ok) {
-        router.push('/admin');
+        window.location.href = '/admin';
       } else {
         const j = await res.json().catch(() => ({}));
         setError(j.error || 'Invalid credentials');
