@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
-import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'change-in-production';
-
+// Middleware runs in Edge runtime — jsonwebtoken is Node-only.
+// We decode the payload with atob (Edge-compatible) and check role + expiry.
+// Full signature verification still happens in each API route.
 function verifyAdminCookie(request: NextRequest): boolean {
   const token = request.cookies.get('pmmy-admin-session')?.value;
   if (!token) return false;
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as { role?: string };
-    return payload.role === 'admin';
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload.role === 'admin' && typeof payload.exp === 'number' && payload.exp > Date.now() / 1000;
   } catch {
     return false;
   }
