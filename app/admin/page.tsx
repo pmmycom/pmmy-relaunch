@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-// ─── Types ─────────────────────────────────────────────────────────
+/* ─── Types ───────────────────────────────────────────────────────── */
 interface ReportData {
   range: string;
   generatedAt: string;
@@ -22,7 +22,7 @@ interface ReportData {
     totalActive: number; totalAll: number;
   };
   vendors: {
-    list: { id: string; name: string; tier: string; deals: number; redemptions: number; joinedAt: string; active: boolean }[];
+    list: { id: string; name: string; category: string; tier: string; deals: number; redemptions: number; joinedAt: string; active: boolean }[];
     total: number; active: number; tierCounts: Record<string, number>;
   };
   redemptions: {
@@ -33,171 +33,328 @@ interface ReportData {
 }
 
 type Section = 'overview' | 'traffic' | 'revenue' | 'deals' | 'vendors' | 'redemptions' | 'activity';
+type AccentColor = 'teal' | 'amber' | 'blue' | 'green' | 'red';
+type PillColor   = 'teal' | 'green' | 'amber' | 'red' | 'blue';
 
-
-const SECTION_TITLES: Record<Section, string> = {
-  overview: 'Platform Overview', traffic: 'User Traffic', revenue: 'Revenue & Sales',
-  deals: 'Deal Performance', vendors: 'Vendors', redemptions: 'Redemptions', activity: 'Activity Log',
-};
-
-const NAV_ITEMS: { id: Section; icon: string; label: string }[] = [
-  { id: 'overview',    icon: '◈', label: 'Overview' },
-  { id: 'traffic',     icon: '📊', label: 'User Traffic' },
-  { id: 'revenue',     icon: '💰', label: 'Revenue & Sales' },
-  { id: 'deals',       icon: '🏷️', label: 'Deal Performance' },
-  { id: 'vendors',     icon: '🏪', label: 'Vendors' },
-  { id: 'redemptions', icon: '🎫', label: 'Redemptions' },
-  { id: 'activity',    icon: '📋', label: 'Activity Log' },
-];
-
-const RANGES = [
-  { id: '7d', label: '7 Days' },
-  { id: '30d', label: '30 Days' },
-  { id: '90d', label: '90 Days' },
-  { id: '1y', label: '1 Year' },
-];
-
-// ─── Chart helpers (canvas) ────────────────────────────────────────
-function drawBar(canvas: HTMLCanvasElement, data: number[], color = '#00D4B8') {
+/* ─── Chart helpers ───────────────────────────────────────────────── */
+function drawSparkline(canvas: HTMLCanvasElement, data: number[], color: string) {
   const ctx = canvas.getContext('2d')!;
-  const w = canvas.width = canvas.offsetWidth || 400;
-  const h = canvas.height = canvas.offsetHeight || 120;
+  canvas.width = canvas.offsetWidth || 200;
+  canvas.height = 28;
+  const w = canvas.width, h = 28;
   ctx.clearRect(0, 0, w, h);
-  if (!data.length) return;
-  const max = Math.max(...data, 1);
-  const bw = (w / data.length) * 0.7;
-  const gap = (w / data.length) * 0.3;
-  data.forEach((v, i) => {
-    const bh = (v / max) * (h - 8);
-    const x = i * (w / data.length) + gap / 2;
-    const y = h - bh;
-    ctx.fillStyle = v === Math.max(...data) ? '#00D4B8' : color + '99';
-    ctx.beginPath();
-    ctx.roundRect(x, y, bw, bh, 3);
-    ctx.fill();
-  });
+  if (data.length < 2) return;
+  const mn = Math.min(...data), mx = Math.max(...data, mn + 1);
+  const pts = data.map((v, i) => ({
+    x: (i / (data.length - 1)) * w,
+    y: h - ((v - mn) / (mx - mn)) * (h - 4) - 2,
+  }));
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, h);
+  pts.forEach(p => ctx.lineTo(p.x, p.y));
+  ctx.lineTo(pts[pts.length - 1].x, h);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, color + '40'); g.addColorStop(1, 'transparent');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.beginPath();
+  pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
 }
 
-function drawLine(canvas: HTMLCanvasElement, datasets: { data: number[]; color: string }[], labels: string[]) {
+function drawLineChart(
+  canvas: HTMLCanvasElement,
+  datasets: { data: number[]; color: string }[],
+  labels: string[],
+  h = 160,
+) {
   const ctx = canvas.getContext('2d')!;
-  const w = canvas.width = canvas.offsetWidth || 600;
-  const h = canvas.height = canvas.offsetHeight || 160;
+  canvas.width = canvas.offsetWidth || 600;
+  canvas.height = h;
+  const w = canvas.width;
+  const pad = { l: 44, r: 16, t: 12, b: 28 };
+  const cw = w - pad.l - pad.r, ch = h - pad.t - pad.b;
   ctx.clearRect(0, 0, w, h);
-  if (!labels.length) return;
   const allVals = datasets.flatMap(d => d.data);
-  const max = Math.max(...allVals, 1);
-  const pad = { t: 12, b: 24, l: 8, r: 8 };
-  const innerW = w - pad.l - pad.r;
-  const innerH = h - pad.t - pad.b;
-
-  // Grid lines
-  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-  ctx.lineWidth = 1;
-  [0.25, 0.5, 0.75, 1].forEach(f => {
-    const y = pad.t + innerH * (1 - f);
-    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
-  });
-
-  datasets.forEach(({ data, color }) => {
-    if (!data.length) return;
-    const pts = data.map((v, i) => ({
-      x: pad.l + (i / (data.length - 1 || 1)) * innerW,
-      y: pad.t + innerH * (1 - v / max),
-    }));
-    // Fill
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, h - pad.b);
-    pts.forEach(p => ctx.lineTo(p.x, p.y));
-    ctx.lineTo(pts[pts.length - 1].x, h - pad.b);
-    ctx.closePath();
-    const grad = ctx.createLinearGradient(0, pad.t, 0, h - pad.b);
-    grad.addColorStop(0, color + '33');
-    grad.addColorStop(1, 'transparent');
-    ctx.fillStyle = grad; ctx.fill();
-    // Line
-    ctx.beginPath();
-    ctx.strokeStyle = color; ctx.lineWidth = 2;
-    pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-    ctx.stroke();
-  });
-
-  // X-axis labels (sparse)
-  ctx.fillStyle = 'rgba(255,255,255,0.25)';
-  ctx.font = '9px JetBrains Mono, monospace';
-  ctx.textAlign = 'center';
-  const step = Math.ceil(labels.length / 8);
+  if (!allVals.length) return;
+  const mn = Math.min(...allVals) * 0.9, mx = Math.max(...allVals, 1) * 1.05;
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ch - (i / 4) * ch;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + cw, y); ctx.stroke();
+    ctx.fillStyle = '#4A6A8A'; ctx.font = '10px JetBrains Mono,monospace'; ctx.textAlign = 'right';
+    ctx.fillText(Math.round(mn + (mx - mn) * (i / 4)).toLocaleString(), pad.l - 5, y + 3.5);
+  }
+  ctx.fillStyle = '#4A6A8A'; ctx.font = '10px JetBrains Mono,monospace'; ctx.textAlign = 'center';
+  const step = Math.max(1, Math.floor(labels.length / 6));
   labels.forEach((l, i) => {
-    if (i % step === 0) {
-      const x = pad.l + (i / (labels.length - 1 || 1)) * innerW;
-      ctx.fillText(l, x, h - 4);
-    }
+    if (i % step === 0) ctx.fillText(l, pad.l + (i / (labels.length - 1 || 1)) * cw, h - 5);
+  });
+  datasets.forEach(ds => {
+    if (!ds.data.length) return;
+    const pts = ds.data.map((v, i) => ({
+      x: pad.l + (i / (ds.data.length - 1 || 1)) * cw,
+      y: pad.t + ch - ((v - mn) / (mx - mn)) * ch,
+    }));
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pad.t + ch);
+    pts.forEach(p => ctx.lineTo(p.x, p.y));
+    ctx.lineTo(pts[pts.length - 1].x, pad.t + ch);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ch);
+    g.addColorStop(0, ds.color + '26'); g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath();
+    pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.strokeStyle = ds.color; ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.stroke();
+    [pts[0], pts[pts.length - 1]].forEach(p => {
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = ds.color; ctx.fill();
+    });
   });
 }
 
-function drawDonut(canvas: HTMLCanvasElement, data: number[], colors: string[], labels: string[]) {
+function drawBarChart(
+  canvas: HTMLCanvasElement,
+  data: number[],
+  labels: string[],
+  colors: string | string[],
+  h = 180,
+) {
   const ctx = canvas.getContext('2d')!;
-  const size = Math.min(canvas.offsetWidth || 110, 110);
+  canvas.width = canvas.offsetWidth || 400;
+  canvas.height = h;
+  const w = canvas.width;
+  const pad = { l: 44, r: 16, t: 12, b: 28 };
+  const cw = w - pad.l - pad.r, ch = h - pad.t - pad.b;
+  ctx.clearRect(0, 0, w, h);
+  const mx = Math.max(...data, 1) * 1.1;
+  const gap = cw / Math.max(data.length, 1);
+  const bw  = gap * 0.6;
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ch - (i / 4) * ch;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + cw, y); ctx.stroke();
+    ctx.fillStyle = '#4A6A8A'; ctx.font = '10px JetBrains Mono,monospace'; ctx.textAlign = 'right';
+    ctx.fillText(Math.round(mx * (i / 4)).toLocaleString(), pad.l - 5, y + 3.5);
+  }
+  ctx.fillStyle = '#4A6A8A'; ctx.font = '10px JetBrains Mono,monospace'; ctx.textAlign = 'center';
+  labels.forEach((l, i) => ctx.fillText(l.length > 7 ? l.slice(0, 7) : l, pad.l + gap * i + gap / 2, h - 5));
+  data.forEach((v, i) => {
+    const x   = pad.l + gap * i + gap / 2 - bw / 2;
+    const bh  = (v / mx) * ch;
+    const y   = pad.t + ch - bh;
+    const clr = Array.isArray(colors) ? (colors[i] || '#00D4B8') : colors;
+    const g   = ctx.createLinearGradient(0, y, 0, y + bh);
+    g.addColorStop(0, clr); g.addColorStop(1, clr + '88');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.roundRect(x, y, bw, bh, 3); ctx.fill();
+  });
+}
+
+function drawDonut(canvas: HTMLCanvasElement, data: number[], colors: string[]) {
+  const ctx  = canvas.getContext('2d')!;
+  const size = 110;
   canvas.width = canvas.height = size;
   ctx.clearRect(0, 0, size, size);
-  const cx = size / 2, cy = size / 2, r = size / 2 - 6, ir = r * 0.58;
+  const cx = size / 2, cy = size / 2, r = size * 0.43, ir = size * 0.27;
   const total = data.reduce((s, v) => s + v, 0) || 1;
   let start = -Math.PI / 2;
   data.forEach((v, i) => {
     const angle = (v / total) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
+    ctx.beginPath(); ctx.moveTo(cx, cy);
     ctx.arc(cx, cy, r, start, start + angle);
+    ctx.arc(cx, cy, ir, start + angle, start, true);
     ctx.closePath();
-    ctx.fillStyle = colors[i] || '#555';
-    ctx.fill();
+    ctx.fillStyle = colors[i] || '#555'; ctx.fill();
     start += angle;
   });
-  ctx.beginPath();
-  ctx.arc(cx, cy, ir, 0, Math.PI * 2);
-  ctx.fillStyle = '#0D1520';
-  ctx.fill();
-  void labels; // labels rendered in HTML
+  ctx.beginPath(); ctx.arc(cx, cy, ir - 1, 0, Math.PI * 2);
+  ctx.fillStyle = '#0D1520'; ctx.fill();
 }
 
-// ─── CSV export helper ─────────────────────────────────────────────
+function drawHeatmap(container: HTMLDivElement, byHour: number[]) {
+  container.innerHTML = '';
+  const mx = Math.max(...byHour, 1);
+  byHour.forEach((v, hr) => {
+    const cell = document.createElement('div');
+    cell.className = 'heat-cell';
+    const t = v / mx;
+    const rr = Math.round(13 + (0 - 13) * t);
+    const gg = Math.round(21 + (212 - 21) * t);
+    const bb = Math.round(32 + (184 - 32) * t);
+    cell.style.background = `rgba(${rr},${gg},${bb},${0.15 + t * 0.85})`;
+    cell.title = `${hr}:00 — ${v} redemptions`;
+    container.appendChild(cell);
+  });
+}
+
+/* ─── Utilities ───────────────────────────────────────────────────── */
+function fmt(n: number) {
+  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
+       : n >= 1_000     ? `${(n / 1_000).toFixed(1)}k`
+       : String(n);
+}
+function fmtDate(s: string) {
+  return new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function trend(arr: number[]): number {
+  if (arr.length < 4) return 0;
+  const half   = Math.floor(arr.length / 2);
+  const first  = arr.slice(0, half).reduce((s, v) => s + v, 0) / half;
+  const second = arr.slice(half).reduce((s, v) => s + v, 0) / half;
+  return first === 0 ? 0 : ((second - first) / first) * 100;
+}
 function exportCSV(filename: string, rows: Record<string, string | number>[]) {
   if (!rows.length) return;
-  const headers = Object.keys(rows[0]);
-  const csv = [headers.join(','), ...rows.map(r => headers.map(h => `"${r[h] ?? ''}"`).join(','))].join('\n');
-  const blob = new Blob([csv], { type: 'text/csv' });
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement('a');
-  a.href = url; a.download = filename; a.click();
-  URL.revokeObjectURL(url);
+  const hs  = Object.keys(rows[0]);
+  const csv = [hs.join(','), ...rows.map(r => hs.map(h => `"${r[h] ?? ''}"`).join(','))].join('\n');
+  const a   = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: filename });
+  a.click();
 }
 
-// ─── Component ─────────────────────────────────────────────────────
+/* ─── Pill ────────────────────────────────────────────────────────── */
+const PILL: Record<PillColor, { bg: string; color: string }> = {
+  teal:  { bg: 'rgba(0,212,184,0.12)',  color: '#00D4B8' },
+  green: { bg: 'rgba(34,197,94,0.12)',  color: '#22C55E' },
+  amber: { bg: 'rgba(255,184,0,0.12)',  color: '#FFB800' },
+  red:   { bg: 'rgba(255,77,109,0.12)', color: '#FF4D6D' },
+  blue:  { bg: 'rgba(59,130,246,0.12)', color: '#3B82F6' },
+};
+function Pill({ label, color }: { label: string; color: PillColor }) {
+  const s = PILL[color];
+  return (
+    <span style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontFamily: 'JetBrains Mono,monospace', fontSize: '0.62rem', fontWeight: 500, background: s.bg, color: s.color }}>
+      {label}
+    </span>
+  );
+}
+
+/* ─── KPI Card ────────────────────────────────────────────────────── */
+const ACCENT: Record<AccentColor, string> = { teal: '#00D4B8', amber: '#FFB800', blue: '#3B82F6', green: '#22C55E', red: '#FF4D6D' };
+interface KPIProps { label: string; value: string; accent: AccentColor; change?: number; spkRef?: React.RefObject<HTMLCanvasElement | null> }
+function KPICard({ label, value, accent, change, spkRef }: KPIProps) {
+  const c = ACCENT[accent];
+  const up = (change ?? 0) >= 0;
+  return (
+    <div style={{ background: '#0D1520', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, padding: '18px 18px 16px', position: 'relative', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: `linear-gradient(90deg,${c},transparent)` }} />
+      <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.6rem', color: '#4A6A8A', textTransform: 'uppercase', letterSpacing: '1.5px', marginBottom: 10 }}>{label}</div>
+      <div style={{ fontSize: '1.9rem', fontWeight: 700, color: '#fff', letterSpacing: '-1px', lineHeight: 1 }}>{value}</div>
+      {change !== undefined && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+          <span style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.65rem', padding: '2px 7px', borderRadius: 99, background: up ? 'rgba(34,197,94,0.12)' : 'rgba(255,77,109,0.12)', color: up ? '#22C55E' : '#FF4D6D' }}>
+            {up ? '↑' : '↓'} {Math.abs(change).toFixed(1)}%
+          </span>
+          <span style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.6rem', color: '#4A6A8A' }}>vs last period</span>
+        </div>
+      )}
+      {spkRef && <canvas ref={spkRef} style={{ height: 28, width: '100%', display: 'block', marginTop: 8 }} />}
+    </div>
+  );
+}
+
+/* ─── Chart Card ──────────────────────────────────────────────────── */
+function ChartCard({ title, sub, meta, right, noPad, children }: { title: string; sub?: string; meta?: React.ReactNode; right?: React.ReactNode; noPad?: boolean; children: React.ReactNode }) {
+  return (
+    <div style={{ background: '#0D1520', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, overflow: 'hidden' }}>
+      {title && (
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#fff' }}>{title}</div>
+            {sub && <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.62rem', color: '#4A6A8A', marginTop: 2 }}>{sub}</div>}
+          </div>
+          {right ?? (meta ? <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.65rem', color: '#4A6A8A' }}>{meta}</div> : null)}
+        </div>
+      )}
+      {noPad ? children : <div style={{ padding: '18px 20px' }}>{children}</div>}
+    </div>
+  );
+}
+
+/* ─── Legend ──────────────────────────────────────────────────────── */
+function Legend({ items }: { items: { color: string; label: string }[] }) {
+  return (
+    <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+      {items.map(({ color, label }) => (
+        <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 5, fontFamily: 'JetBrains Mono,monospace', fontSize: '0.62rem', color: '#4A6A8A' }}>
+          <div style={{ width: 8, height: 8, borderRadius: 99, background: color, flexShrink: 0 }} />
+          {label}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ─── Nav config ──────────────────────────────────────────────────── */
+const NAV: { id: Section; icon: string; label: string; badge?: string; tools?: boolean }[] = [
+  { id: 'overview',    icon: '📊', label: 'Overview',        badge: 'Live' },
+  { id: 'traffic',     icon: '👥', label: 'User Traffic' },
+  { id: 'revenue',     icon: '💰', label: 'Revenue & Sales' },
+  { id: 'deals',       icon: '🎫', label: 'Deal Performance' },
+  { id: 'vendors',     icon: '🏪', label: 'Vendors' },
+  { id: 'redemptions', icon: '📲', label: 'Redemptions' },
+  { id: 'activity',    icon: '🔔', label: 'Activity Log', tools: true },
+];
+
+const TITLES: Record<Section, string> = {
+  overview: 'Platform Overview', traffic: 'User Traffic', revenue: 'Revenue & Sales',
+  deals: 'Deal Performance', vendors: 'Vendors', redemptions: 'Redemptions', activity: 'Activity Log',
+};
+
+const RANGES = [
+  { id: '7d', label: '7D' }, { id: '30d', label: '30D' },
+  { id: '90d', label: '90D' }, { id: '1y', label: '1Y' }, { id: 'all', label: 'All' },
+];
+
+const ACT_BG: Record<string, string> = {
+  deal_created:  'rgba(255,184,0,0.1)',
+  vendor_joined: 'rgba(34,197,94,0.1)',
+  redemption:    'rgba(0,212,184,0.12)',
+  upgrade:       'rgba(59,130,246,0.12)',
+};
+const ACT_PILL: Record<string, PillColor> = {
+  deal_created: 'amber', vendor_joined: 'green', redemption: 'teal', upgrade: 'blue',
+};
+
+/* ─── Dashboard ───────────────────────────────────────────────────── */
 export default function AdminDashboard() {
   const [section, setSection] = useState<Section>('overview');
-  const [range, setRange]     = useState('30d');
-  const [data, setData]       = useState<ReportData | null>(null);
+  const [range,   setRange]   = useState('30d');
+  const [data,    setData]    = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState('');
-  const [lastUpdated, setLastUpdated] = useState('');
+  const [error,   setError]   = useState('');
+  const [updated, setUpdated] = useState('just now');
 
-  const chartRefs = {
-    trafficLine:   useRef<HTMLCanvasElement>(null),
-    redeemBar:     useRef<HTMLCanvasElement>(null),
-    hourBar:       useRef<HTMLCanvasElement>(null),
-    tierDonut:     useRef<HTMLCanvasElement>(null),
-    catBar:        useRef<HTMLCanvasElement>(null),
-    methodDonut:   useRef<HTMLCanvasElement>(null),
-    vendorBar:     useRef<HTMLCanvasElement>(null),
-  };
+  /* sparkline refs (overview KPIs) */
+  const spk0 = useRef<HTMLCanvasElement>(null);
+  const spk1 = useRef<HTMLCanvasElement>(null);
+  const spk2 = useRef<HTMLCanvasElement>(null);
+  const spk3 = useRef<HTMLCanvasElement>(null);
+  const spk4 = useRef<HTMLCanvasElement>(null);
+  /* chart canvas refs */
+  const ovLine   = useRef<HTMLCanvasElement>(null);
+  const ovDonut1 = useRef<HTMLCanvasElement>(null);
+  const ovDonut2 = useRef<HTMLCanvasElement>(null);
+  const trLine   = useRef<HTMLCanvasElement>(null);
+  const trHeat   = useRef<HTMLDivElement>(null);
+  const rvBar1   = useRef<HTMLCanvasElement>(null);
+  const rvBar2   = useRef<HTMLCanvasElement>(null);
+  const dlLine   = useRef<HTMLCanvasElement>(null);
+  const dlCat    = useRef<HTMLCanvasElement>(null);
+  const vnBar    = useRef<HTMLCanvasElement>(null);
+  const rdLine   = useRef<HTMLCanvasElement>(null);
+  const rdCat    = useRef<HTMLCanvasElement>(null);
+  const rdHour   = useRef<HTMLCanvasElement>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/reports?range=${range}`);
       if (res.status === 403) { window.location.href = '/admin/login'; return; }
-      if (!res.ok) throw new Error('Failed to load');
+      if (!res.ok) throw new Error('Failed');
       setData(await res.json());
-      setLastUpdated(new Date().toLocaleTimeString());
+      setUpdated('just now');
       setError('');
     } catch {
       setError('Failed to load analytics data.');
@@ -208,485 +365,620 @@ export default function AdminDashboard() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  // Draw charts after data loads
   useEffect(() => {
     if (!data) return;
-    const t = setTimeout(() => drawCharts(section), 60);
+    const t = setTimeout(drawCharts, 80);
     return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, section]);
 
-  function drawCharts(sec: Section) {
+  function drawCharts() {
     if (!data) return;
-    if (sec === 'overview' || sec === 'traffic') {
-      if (chartRefs.trafficLine.current) {
-        drawLine(chartRefs.trafficLine.current,
-          [{ data: data.traffic.redemptionsByDay, color: '#00D4B8' },
-           { data: data.traffic.vendorSignupsByDay, color: '#FFB800' }],
-          data.traffic.labels,
-        );
-      }
+    const d   = data;
+    const rdD = d.redemptions.byDay;
+    const vnD = d.traffic.vendorSignupsByDay;
+    const lbl = d.traffic.labels;
+    const cats = Object.entries(d.deals.byCategory);
+    const CAT_COLORS = ['#FF4D6D', '#3B82F6', '#00D4B8', '#22C55E', '#FFB800', '#A855F7'];
+
+    if (section === 'overview') {
+      const spkData = rdD.slice(-12);
+      [[spk0, '#00D4B8'], [spk1, '#22C55E'], [spk2, '#FFB800'], [spk3, '#3B82F6'], [spk4, '#FF4D6D']].forEach(([ref, color]) => {
+        const c = (ref as React.RefObject<HTMLCanvasElement>).current;
+        if (c) drawSparkline(c, spkData, color as string);
+      });
+      if (ovLine.current)   drawLineChart(ovLine.current, [{ data: rdD, color: '#00D4B8' }, { data: vnD, color: '#FFB800' }], lbl, 160);
+      if (ovDonut1.current) drawDonut(ovDonut1.current, [d.redemptions.byMethod.qr || 1, d.redemptions.byMethod.link || 0], ['#00D4B8', '#FFB800']);
+      if (ovDonut2.current) drawDonut(ovDonut2.current, [d.revenue.tierCounts.free || 1, d.revenue.tierCounts.basic || 0, d.revenue.tierCounts.premium || 0], ['#4A6A8A', '#00D4B8', '#FFB800']);
     }
-    if (sec === 'overview' || sec === 'revenue') {
-      if (chartRefs.tierDonut.current) {
-        drawDonut(chartRefs.tierDonut.current,
-          [data.overview.tierCounts.free, data.overview.tierCounts.basic, data.overview.tierCounts.premium],
-          ['#4A6A8A', '#00D4B8', '#FFB800'],
-          ['Free', 'Basic', 'Premium'],
-        );
-      }
+    if (section === 'traffic') {
+      if (trLine.current) drawLineChart(trLine.current, [{ data: rdD, color: '#00D4B8' }, { data: vnD, color: '#3B82F6' }, { data: vnD.map(v => Math.floor(v * 0.6)), color: '#FFB800' }], lbl, 180);
+      if (trHeat.current) drawHeatmap(trHeat.current, d.redemptions.byHour);
     }
-    if (sec === 'redemptions') {
-      if (chartRefs.redeemBar.current) drawBar(chartRefs.redeemBar.current, data.redemptions.byDay);
-      if (chartRefs.hourBar.current)   drawBar(chartRefs.hourBar.current, data.redemptions.byHour, '#3B82F6');
-      if (chartRefs.methodDonut.current) {
-        drawDonut(chartRefs.methodDonut.current,
-          [data.redemptions.byMethod.qr, data.redemptions.byMethod.link],
-          ['#00D4B8', '#FFB800'], ['QR', 'Link'],
-        );
-      }
+    if (section === 'revenue') {
+      const tb = d.revenue.tierBreakdown;
+      if (rvBar1.current) drawBarChart(rvBar1.current, tb.map(x => x.revenue), tb.map(x => x.tier), ['#4A6A8A', '#00D4B8', '#FFB800'], 180);
+      if (rvBar2.current) drawBarChart(rvBar2.current, tb.map(x => x.count),   tb.map(x => x.tier), ['#4A6A8A', '#00D4B8', '#FFB800'], 180);
     }
-    if (sec === 'deals') {
-      if (chartRefs.catBar.current) {
-        const cats = Object.entries(data.deals.byCategory);
-        drawBar(chartRefs.catBar.current, cats.map(c => c[1]));
-      }
+    if (section === 'deals') {
+      if (dlLine.current) drawLineChart(dlLine.current, [{ data: rdD, color: '#00D4B8' }, { data: vnD, color: '#FFB800' }], lbl, 180);
+      if (dlCat.current && cats.length) drawBarChart(dlCat.current, cats.map(c => c[1]), cats.map(c => c[0]), CAT_COLORS, 180);
     }
-    if (sec === 'vendors') {
-      if (chartRefs.vendorBar.current) {
-        drawBar(chartRefs.vendorBar.current, data.traffic.vendorSignupsByDay, '#FFB800');
-      }
+    if (section === 'vendors') {
+      if (vnBar.current) drawBarChart(vnBar.current, vnD, lbl.map((l, i) => i % Math.max(1, Math.floor(lbl.length / 7)) === 0 ? l : ''), '#22C55E', 180);
+    }
+    if (section === 'redemptions') {
+      if (rdLine.current) drawLineChart(rdLine.current, [{ data: rdD, color: '#00D4B8' }, { data: rdD.map(v => Math.floor(v * 0.6)), color: '#3B82F6' }], lbl, 180);
+      if (rdCat.current && cats.length)  drawBarChart(rdCat.current, cats.map(c => c[1]), cats.map(c => c[0]), CAT_COLORS, 180);
+      if (rdHour.current) drawBarChart(rdHour.current, d.redemptions.byHour, Array.from({ length: 24 }, (_, i) => i % 3 === 0 ? `${i}h` : ''), '#00D4B8', 140);
     }
   }
 
-  const nav = (s: Section) => { setSection(s); setTimeout(() => drawCharts(s), 80); };
-
-  if (error) return (
-    <div style={{ minHeight:'100vh', background:'#080D14', display:'flex', alignItems:'center', justifyContent:'center', color:'#FF4D6D', fontFamily:'monospace', fontSize:'1rem', textAlign:'center', padding:24 }}>
-      ⚠ {error}
-    </div>
-  );
-
-  const d = data;
-
-  const fmtNum  = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
-  const fmtDate = (s: string) => new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-
-  // ─── Shared CSV exports per section ─────────────────────────────
-  const csvExports: Record<Section, () => void> = {
-    overview: () => exportCSV('overview.csv', [{ activeVendors: d?.overview.activeVendors ?? 0, activeDeals: d?.overview.activeDeals ?? 0, totalViews: d?.overview.totalViews ?? 0, totalRedemptions: d?.overview.totalRedemptions ?? 0, mrr: d?.overview.mrr ?? 0 }]),
-    traffic: () => exportCSV('traffic.csv', (d?.traffic.labels ?? []).map((l, i) => ({ date: l, redemptions: d!.traffic.redemptionsByDay[i], vendor_signups: d!.traffic.vendorSignupsByDay[i] }))),
-    revenue: () => exportCSV('revenue.csv', d?.revenue.tierBreakdown ?? []),
-    deals: () => exportCSV('deals.csv', d?.deals.topDeals.map(x => ({ title: x.title, vendor: x.vendor, views: x.views, redemptions: x.redemptions, ctr: x.ctr, category: x.category ?? '', active: x.isActive ? 1 : 0 })) ?? []),
-    vendors: () => exportCSV('vendors.csv', d?.vendors.list.map(v => ({ name: v.name, tier: v.tier, deals: v.deals, redemptions: v.redemptions, joined: v.joinedAt, active: v.active ? 1 : 0 })) ?? []),
-    redemptions: () => exportCSV('redemptions.csv', (d?.traffic.labels ?? []).map((l, i) => ({ date: l, redemptions: d!.redemptions.byDay[i] }))),
-    activity: () => exportCSV('activity.csv', d?.activity.map(a => ({ time: a.time, type: a.type, label: a.label, sub: a.sub })) ?? []),
+  /* CSV exports */
+  const csv: Record<Section, () => void> = {
+    overview:    () => data && exportCSV('overview.csv',    [{ activeVendors: data.overview.activeVendors, activeDeals: data.overview.activeDeals, totalViews: data.overview.totalViews, totalRedemptions: data.overview.totalRedemptions, mrr: data.overview.mrr }]),
+    traffic:     () => data && exportCSV('traffic.csv',     data.traffic.labels.map((l, i) => ({ date: l, redemptions: data.redemptions.byDay[i] ?? 0, vendor_signups: data.traffic.vendorSignupsByDay[i] ?? 0 }))),
+    revenue:     () => data && exportCSV('revenue.csv',     data.revenue.tierBreakdown),
+    deals:       () => data && exportCSV('deals.csv',       data.deals.topDeals.map(x => ({ title: x.title, vendor: x.vendor, views: x.views, redemptions: x.redemptions, ctr: x.ctr, category: x.category ?? '', active: x.isActive ? 1 : 0 }))),
+    vendors:     () => data && exportCSV('vendors.csv',     data.vendors.list.map(v => ({ name: v.name, category: v.category, tier: v.tier, deals: v.deals, redemptions: v.redemptions, joined: v.joinedAt, active: v.active ? 1 : 0 }))),
+    redemptions: () => data && exportCSV('redemptions.csv', data.traffic.labels.map((l, i) => ({ date: l, redemptions: data.redemptions.byDay[i] ?? 0 }))),
+    activity:    () => data && exportCSV('activity.csv',    data.activity.map(a => ({ time: a.time, type: a.type, label: a.label, entity: a.sub }))),
   };
 
+  const d = data;
+  const rdRate = d ? ((d.overview.totalRedemptions / Math.max(d.overview.totalViews, 1)) * 100).toFixed(1) + '%' : '—';
+  const avgRev  = d ? '$' + (d.revenue.mrr / Math.max((d.revenue.tierCounts.basic ?? 0) + (d.revenue.tierCounts.premium ?? 0), 1)).toFixed(2) : '—';
+  const rdTrend = d ? trend(d.redemptions.byDay) : 0;
+  const vnTrend = d ? trend(d.traffic.vendorSignupsByDay) : 0;
+
+  if (error) return (
+    <div style={{ minHeight: '100vh', background: '#080D14', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FF4D6D', fontFamily: 'JetBrains Mono,monospace' }}>⚠ {error}</div>
+  );
+
   return (
-    <div style={{ display:'grid', gridTemplateColumns:'220px 1fr', height:'100vh', overflow:'hidden', background:'#080D14', color:'#C8D8E8', fontFamily:"'Space Grotesk', system-ui, sans-serif" }}>
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+        html,body,#__next{height:100%;overflow:hidden}
+        .pa-shell{display:grid;grid-template-columns:220px 1fr;height:100vh;overflow:hidden;background:#080D14;color:#C8D8E8;font-family:'Space Grotesk',system-ui,sans-serif}
+        .pa-sidebar{background:#0D1520;border-right:1px solid rgba(255,255,255,0.07);display:flex;flex-direction:column;height:100vh;overflow-y:auto;scrollbar-width:none}
+        .pa-sidebar::-webkit-scrollbar{display:none}
+        .pa-main{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+        .pa-content{flex:1;overflow-y:auto;padding:24px 28px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.07) transparent}
+        .pa-content::-webkit-scrollbar{width:4px}
+        .pa-content::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.07);border-radius:99px}
+        .nav-item{display:flex;align-items:center;gap:10px;padding:9px 18px;cursor:pointer;transition:all .15s;border-left:2px solid transparent;margin:1px 0}
+        .nav-item:hover{background:rgba(255,255,255,0.03);border-left-color:rgba(255,255,255,0.15)}
+        .nav-item.active{background:rgba(0,212,184,0.1);border-left-color:#00D4B8}
+        .nav-icon{width:28px;height:28px;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.85rem;background:rgba(255,255,255,0.05)}
+        .nav-item.active .nav-icon{background:rgba(0,212,184,0.15)}
+        .nav-label{font-size:.8rem;font-weight:500;color:rgba(255,255,255,0.6)}
+        .nav-item.active .nav-label{color:#fff;font-weight:600}
+        .nav-badge{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:.6rem;background:rgba(255,255,255,0.06);color:#4A6A8A;padding:1px 7px;border-radius:99px}
+        .nav-item.active .nav-badge{background:rgba(0,212,184,0.2);color:#00D4B8}
+        .dr-btn{padding:5px 12px;font-size:.72rem;font-weight:500;color:#4A6A8A;cursor:pointer;transition:all .15s;border:none;background:transparent;font-family:'Space Grotesk',system-ui,sans-serif}
+        .dr-btn:hover{color:#C8D8E8}
+        .dr-btn.active{background:rgba(0,212,184,0.1);color:#00D4B8}
+        .top-btn{padding:6px 14px;border-radius:7px;font-size:.75rem;font-weight:600;border:1px solid rgba(255,255,255,0.1);background:#111C2B;color:#4A6A8A;cursor:pointer;transition:all .15s;font-family:'Space Grotesk',system-ui,sans-serif}
+        .top-btn:hover{border-color:#00D4B8;color:#00D4B8}
+        .top-btn.accent{background:#00A896;color:#080D14;border-color:#00A896}
+        .top-btn.accent:hover{background:#00D4B8}
+        .data-table{width:100%;border-collapse:collapse}
+        .data-table th{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:#4A6A8A;text-transform:uppercase;letter-spacing:1.5px;padding:10px 14px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.07);white-space:nowrap}
+        .data-table td{padding:11px 14px;font-size:.8rem;color:#C8D8E8;border-bottom:1px solid rgba(255,255,255,0.04);vertical-align:middle}
+        .data-table tr:hover td{background:rgba(255,255,255,0.02)}
+        .data-table tr:last-child td{border-bottom:none}
+        .heat-cell{height:28px;border-radius:3px;cursor:pointer;transition:opacity .15s}
+        .heat-cell:hover{opacity:.75}
+        .kpi-row-5{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px}
+        .kpi-row-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+        .cr-3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px;margin-bottom:16px}
+        .cr-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+        .cr-21{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px}
+        .cr-1{display:grid;grid-template-columns:1fr;gap:16px;margin-bottom:16px}
+        .ms-bar{height:3px;background:rgba(255,255,255,0.06);border-radius:99px;margin-top:5px;overflow:hidden}
+        .ms-fill{height:100%;border-radius:99px;transition:width .6s ease}
+        .funnel-bar{height:32px;border-radius:7px;display:flex;align-items:center;padding:0 12px;font-family:'JetBrains Mono',monospace;font-size:.7rem;font-weight:600;color:#080D14;transition:width .8s ease}
+        @keyframes pulse-g{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,.4)}50%{opacity:.8;box-shadow:0 0 0 4px rgba(34,197,94,0)}}
+        .live-dot{width:7px;height:7px;border-radius:50%;background:#22C55E;animation:pulse-g 2s ease-in-out infinite;flex-shrink:0}
+        .rh-section{display:none}.rh-section.active{display:block}
+      `}</style>
 
-      {/* ── Sidebar ───────────────────────────────────────────── */}
-      <div style={{ background:'#0D1520', borderRight:'1px solid rgba(255,255,255,0.07)', display:'flex', flexDirection:'column', height:'100vh', overflowY:'auto' }}>
-        <div style={{ padding:'20px 18px 16px', borderBottom:'1px solid rgba(255,255,255,0.07)' }}>
-          <div style={{ fontSize:'1.3rem', fontWeight:700, color:'#fff', letterSpacing:'-0.5px' }}>PMM<span style={{ color:'#00D4B8' }}>Y</span></div>
-          <div style={{ fontSize:'0.58rem', color:'rgba(255,255,255,0.3)', letterSpacing:'2px', marginTop:3, fontFamily:'monospace' }}>ADMIN ANALYTICS</div>
-        </div>
+      <div className="pa-shell">
 
-        <div style={{ padding:'12px 8px 4px' }}>
-          <div style={{ padding:'8px 10px 4px', fontSize:'0.58rem', color:'rgba(255,255,255,0.25)', letterSpacing:'2px', fontFamily:'monospace' }}>REPORTS</div>
-          {NAV_ITEMS.map(item => (
-            <div key={item.id}
-              onClick={() => nav(item.id)}
-              style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 10px', cursor:'pointer', borderRadius:8, margin:'2px 0', background: section === item.id ? 'rgba(0,212,184,0.1)' : 'transparent', borderLeft: `2px solid ${section === item.id ? '#00D4B8' : 'transparent'}`, transition:'all 0.15s' }}
-            >
-              <span style={{ fontSize:'0.9rem' }}>{item.icon}</span>
-              <span style={{ fontSize:'0.8rem', fontWeight: section === item.id ? 600 : 400, color: section === item.id ? '#fff' : 'rgba(255,255,255,0.55)' }}>{item.label}</span>
+        {/* ═══ SIDEBAR ═════════════════════════════════════════════ */}
+        <div className="pa-sidebar">
+
+          {/* Logo */}
+          <div style={{ padding: '20px 18px 16px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#fff', letterSpacing: '-0.5px' }}>
+              PMMY<span style={{ color: '#00D4B8' }}>.com</span>
+            </div>
+            <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.58rem', color: '#4A6A8A', letterSpacing: '1px', marginTop: 3 }}>Analytics &amp; Reporting</div>
+          </div>
+
+          {/* Reports */}
+          <div style={{ padding: '16px 18px 6px', fontFamily: 'JetBrains Mono,monospace', fontSize: '0.58rem', fontWeight: 500, color: '#4A6A8A', textTransform: 'uppercase', letterSpacing: '2px' }}>Reports</div>
+          {NAV.filter(n => !n.tools).map(item => (
+            <div key={item.id} className={`nav-item${section === item.id ? ' active' : ''}`} onClick={() => setSection(item.id)}>
+              <div className="nav-icon">{item.icon}</div>
+              <div className="nav-label">{item.label}</div>
+              {item.badge && <div className="nav-badge">{item.badge}</div>}
             </div>
           ))}
+
+          {/* Tools */}
+          <div style={{ padding: '16px 18px 6px', marginTop: 6, fontFamily: 'JetBrains Mono,monospace', fontSize: '0.58rem', fontWeight: 500, color: '#4A6A8A', textTransform: 'uppercase', letterSpacing: '2px' }}>Tools</div>
+          {NAV.filter(n => n.tools).map(item => (
+            <div key={item.id} className={`nav-item${section === item.id ? ' active' : ''}`} onClick={() => setSection(item.id)}>
+              <div className="nav-icon">{item.icon}</div>
+              <div className="nav-label">{item.label}</div>
+            </div>
+          ))}
+
+          <div style={{ flex: 1 }} />
+
+          {/* Live widget */}
+          <div style={{ margin: 14, padding: '11px 13px', background: 'rgba(34,197,94,0.07)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: 9 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
+              <div className="live-dot" />
+              <span style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.62rem', fontWeight: 500, color: '#22C55E' }}>Live Vendors</span>
+            </div>
+            <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#fff', letterSpacing: '-0.5px', lineHeight: 1 }}>{d ? fmt(d.vendors.active) : '—'}</div>
+            <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.6rem', color: '#4A6A8A', marginTop: 2 }}>active on platform</div>
+          </div>
+
+          {/* User row */}
+          <div style={{ padding: '14px 18px', borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg,#00A896,#00D4B8)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, color: '#080D14', flexShrink: 0 }}>AD</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#fff' }}>Admin</div>
+              <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.6rem', color: '#4A6A8A' }}>Project Manager</div>
+            </div>
+            <button
+              onClick={async () => { await fetch('/api/admin/auth/logout', { method: 'POST' }); window.location.href = '/admin/login'; }}
+              style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 6, cursor: 'pointer', color: 'rgba(255,255,255,0.3)', fontSize: '0.68rem', padding: '4px 8px', fontFamily: 'JetBrains Mono,monospace' }}
+            >out</button>
+          </div>
         </div>
 
-        <div style={{ flex:1 }} />
+        {/* ═══ MAIN ════════════════════════════════════════════════ */}
+        <div className="pa-main">
 
-        {/* Live indicator */}
-        <div style={{ margin:14, padding:'11px 13px', background:'rgba(34,197,94,0.07)', border:'1px solid rgba(34,197,94,0.2)', borderRadius:9 }}>
-          <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:4 }}>
-            <div style={{ width:7, height:7, borderRadius:'50%', background:'#22C55E' }} />
-            <span style={{ fontSize:'0.62rem', fontFamily:'monospace', color:'#22C55E', fontWeight:500 }}>LIVE DATA</span>
+          {/* Topbar */}
+          <div style={{ background: '#0D1520', borderBottom: '1px solid rgba(255,255,255,0.07)', padding: '0 28px', height: 56, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div style={{ fontSize: '1rem', fontWeight: 700, color: '#fff' }}>{TITLES[section]}</div>
+              <div style={{ display: 'flex', alignItems: 'center', background: '#111C2B', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 8, overflow: 'hidden' }}>
+                {RANGES.map(r => (
+                  <button key={r.id} className={`dr-btn${range === r.id ? ' active' : ''}`} onClick={() => setRange(r.id)}>{r.label}</button>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.62rem', color: '#4A6A8A' }}>Updated {updated}</span>
+              <button className="top-btn" onClick={fetchData} disabled={loading}>{loading ? '⟳ Loading…' : '↻ Refresh'}</button>
+              <button className="top-btn accent" onClick={csv[section]}>⬇ Export CSV</button>
+            </div>
           </div>
-          <div style={{ fontSize:'1.4rem', fontWeight:700, color:'#fff', letterSpacing:'-0.5px', lineHeight:1 }}>{d ? fmtNum(d.overview.totalRedemptions) : '—'}</div>
-          <div style={{ fontSize:'0.6rem', color:'rgba(255,255,255,0.3)', fontFamily:'monospace', marginTop:2 }}>total redemptions</div>
-        </div>
 
-        <div style={{ padding:'14px 18px', borderTop:'1px solid rgba(255,255,255,0.07)', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-          <div>
-            <div style={{ fontSize:'0.7rem', fontWeight:700, color:'#fff' }}>Admin</div>
-            <div style={{ fontSize:'0.62rem', color:'rgba(255,255,255,0.3)', fontFamily:'monospace' }}>Authenticated</div>
+          {/* Content */}
+          <div className="pa-content">
+            {loading && !d ? (
+              <div style={{ textAlign: 'center', padding: 80, color: '#4A6A8A', fontFamily: 'JetBrains Mono,monospace', fontSize: '0.9rem' }}>⟳ Loading analytics…</div>
+            ) : !d ? null : (
+              <>
+                {/* ══════════════════════════════════════════
+                    OVERVIEW
+                ══════════════════════════════════════════ */}
+                {section === 'overview' && (
+                  <div>
+                    <div className="kpi-row-5">
+                      <KPICard label="Total Views"      value={fmt(d.overview.totalViews)}       accent="teal"  change={rdTrend} spkRef={spk0} />
+                      <KPICard label="Active Vendors"   value={fmt(d.overview.activeVendors)}    accent="green" change={vnTrend} spkRef={spk1} />
+                      <KPICard label="Monthly Revenue"  value={`$${d.overview.mrr}`}             accent="amber"                 spkRef={spk2} />
+                      <KPICard label="Active Deals"     value={fmt(d.overview.activeDeals)}      accent="blue"                  spkRef={spk3} />
+                      <KPICard label="Redemption Rate"  value={rdRate}                           accent="red"                   spkRef={spk4} />
+                    </div>
+
+                    <div className="cr-3">
+                      <ChartCard title="Site Traffic — Redemptions &amp; Sign-Ups" sub="Daily over selected period" right={<Legend items={[{ color: '#00D4B8', label: 'Redemptions' }, { color: '#FFB800', label: 'Sign-Ups' }]} />}>
+                        <canvas ref={ovLine} style={{ width: '100%', height: 160, display: 'block' }} />
+                      </ChartCard>
+
+                      <ChartCard title="Redemption Method" sub="QR vs Link">
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20, padding: '8px 0' }}>
+                          <canvas ref={ovDonut1} style={{ width: 110, height: 110, display: 'block', flexShrink: 0 }} />
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            {([['QR Scan', '#00D4B8', d.redemptions.byMethod.qr], ['Link Click', '#FFB800', d.redemptions.byMethod.link]] as [string, string, number][]).map(([l, c, v]) => (
+                              <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.78rem', color: '#C8D8E8' }}>
+                                <div style={{ width: 10, height: 10, borderRadius: 2, background: c, flexShrink: 0 }} />
+                                {l}
+                                <div style={{ marginLeft: 'auto', fontFamily: 'JetBrains Mono,monospace', fontSize: '0.72rem', fontWeight: 600, color: '#fff' }}>{fmt(v)}</div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </ChartCard>
+
+                      <ChartCard title="Revenue by Tier" sub="This month">
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20, padding: '8px 0' }}>
+                          <canvas ref={ovDonut2} style={{ width: 110, height: 110, display: 'block', flexShrink: 0 }} />
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            {([['Premium ($20)', '#FFB800', d.revenue.tierCounts.premium * 20], ['Basic ($10)', '#00D4B8', d.revenue.tierCounts.basic * 10], ['Free', '#4A6A8A', 0]] as [string, string, number][]).map(([l, c, v]) => (
+                              <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.78rem', color: '#C8D8E8' }}>
+                                <div style={{ width: 10, height: 10, borderRadius: 2, background: c, flexShrink: 0 }} />
+                                {l}
+                                <div style={{ marginLeft: 'auto', fontFamily: 'JetBrains Mono,monospace', fontSize: '0.72rem', fontWeight: 600, color: '#fff' }}>${v}</div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </ChartCard>
+                    </div>
+
+                    <div className="cr-2">
+                      <ChartCard title="Top 5 Deals This Period" meta="by redemptions" noPad>
+                        <table className="data-table">
+                          <thead><tr><th>#</th><th>Deal</th><th>Vendor</th><th>Views</th><th>Redemptions</th><th>CTR</th></tr></thead>
+                          <tbody>
+                            {d.deals.topDeals.slice(0, 5).map((deal, i) => (
+                              <tr key={deal.id}>
+                                <td style={{ color: i === 0 ? '#FFB800' : '#4A6A8A', fontWeight: 700, fontFamily: 'JetBrains Mono,monospace' }}>{String(i + 1).padStart(2, '0')}</td>
+                                <td><strong style={{ color: '#fff' }}>{deal.title}</strong></td>
+                                <td>{deal.vendor}</td>
+                                <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{deal.views.toLocaleString()}</td>
+                                <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{deal.redemptions}</td>
+                                <td><Pill label={deal.ctr} color={parseFloat(deal.ctr) >= 12 ? 'green' : parseFloat(deal.ctr) >= 9 ? 'teal' : 'amber'} /></td>
+                              </tr>
+                            ))}
+                            {d.deals.topDeals.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', color: '#4A6A8A', fontFamily: 'JetBrains Mono,monospace', padding: '20px 0' }}>No deals yet.</td></tr>}
+                          </tbody>
+                        </table>
+                      </ChartCard>
+
+                      <ChartCard title="Live Activity Feed" meta={<span style={{ color: '#22C55E' }}>● Streaming</span>} noPad>
+                        <div style={{ padding: '0 20px 16px' }}>
+                          {d.activity.slice(0, 6).map((item, i) => (
+                            <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '11px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                              <div style={{ width: 30, height: 30, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.85rem', flexShrink: 0, background: ACT_BG[item.type] ?? 'rgba(255,255,255,0.05)', marginTop: 1 }}>{item.icon}</div>
+                              <div style={{ flex: 1 }}>
+                                <div style={{ fontSize: '0.78rem', color: '#C8D8E8', lineHeight: 1.5 }}><strong style={{ color: '#fff' }}>{item.sub}</strong> {item.label}</div>
+                              </div>
+                              <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.62rem', color: '#4A6A8A', whiteSpace: 'nowrap', marginLeft: 'auto', paddingLeft: 12, marginTop: 2 }}>{fmtDate(item.time)}</div>
+                            </div>
+                          ))}
+                          {d.activity.length === 0 && <div style={{ color: '#4A6A8A', fontFamily: 'JetBrains Mono,monospace', padding: '20px 0', textAlign: 'center', fontSize: '0.75rem' }}>No recent activity.</div>}
+                        </div>
+                      </ChartCard>
+                    </div>
+                  </div>
+                )}
+
+                {/* ══════════════════════════════════════════
+                    TRAFFIC
+                ══════════════════════════════════════════ */}
+                {section === 'traffic' && (
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 }}>
+                      <div>
+                        <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff' }}>User Traffic Report</div>
+                        <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.65rem', color: '#4A6A8A', marginTop: 3 }}>Redemptions, vendor sign-ups, bounce rate, session duration</div>
+                      </div>
+                    </div>
+
+                    <div className="kpi-row-4">
+                      <KPICard label="Total Redemptions" value={fmt(d.redemptions.total)}                                            accent="teal"  change={rdTrend} />
+                      <KPICard label="Unique Vendors"    value={fmt(d.vendors.active)}                                               accent="blue"  change={vnTrend} />
+                      <KPICard label="QR Redemptions"    value={fmt(d.redemptions.byMethod.qr)}                                     accent="amber" />
+                      <KPICard label="Avg Session"       value={`${d.deals.totalActive} deals`}                                     accent="green" />
+                    </div>
+
+                    <div className="cr-1">
+                      <ChartCard title="Daily Redemptions vs Vendor Sign-Ups" sub={`${range} trend`} right={<Legend items={[{ color: '#00D4B8', label: 'Total Redemptions' }, { color: '#3B82F6', label: 'Unique Vendors' }, { color: '#FFB800', label: 'New Sign-Ups' }]} />}>
+                        <canvas ref={trLine} style={{ width: '100%', height: 180, display: 'block' }} />
+                      </ChartCard>
+                    </div>
+
+                    <div className="cr-2">
+                      <ChartCard title="Top Categories by Deals" meta="by deal count" noPad>
+                        <table className="data-table">
+                          <thead><tr><th>Category</th><th>Deals</th><th>Redemptions</th><th>Share</th></tr></thead>
+                          <tbody>
+                            {Object.entries(d.deals.byCategory).sort((a, b) => b[1] - a[1]).map(([cat, cnt]) => {
+                              const share = Math.round((cnt / Math.max(d.deals.totalAll, 1)) * 100);
+                              const estR  = Math.round(d.redemptions.total * cnt / Math.max(d.deals.totalAll, 1));
+                              return (
+                                <tr key={cat}>
+                                  <td><strong style={{ color: '#fff', textTransform: 'capitalize' }}>{cat}</strong></td>
+                                  <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{cnt}</td>
+                                  <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{estR}</td>
+                                  <td>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                      <div style={{ flex: 1, height: 5, background: 'rgba(255,255,255,0.06)', borderRadius: 99, overflow: 'hidden' }}>
+                                        <div style={{ height: '100%', borderRadius: 99, background: '#00D4B8', width: `${share}%` }} />
+                                      </div>
+                                      <span style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.72rem', color: '#4A6A8A', width: 32, textAlign: 'right' }}>{share}%</span>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </ChartCard>
+
+                      <ChartCard title="Hourly Redemption Heatmap" sub="Average redemptions per hour of day">
+                        <div ref={trHeat} style={{ display: 'grid', gridTemplateColumns: 'repeat(24,1fr)', gap: 3, marginBottom: 8 }} />
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          {['12am', '3am', '6am', '9am', '12pm', '3pm', '6pm', '9pm', ''].map((l, i) => (
+                            <span key={i} style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.52rem', color: '#4A6A8A' }}>{l}</span>
+                          ))}
+                        </div>
+                      </ChartCard>
+                    </div>
+                  </div>
+                )}
+
+                {/* ══════════════════════════════════════════
+                    REVENUE
+                ══════════════════════════════════════════ */}
+                {section === 'revenue' && (
+                  <div>
+                    <div style={{ marginBottom: 20 }}>
+                      <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff' }}>Revenue &amp; Sales Report</div>
+                      <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.65rem', color: '#4A6A8A', marginTop: 3 }}>MRR, subscriptions, conversion funnel</div>
+                    </div>
+
+                    <div className="kpi-row-4">
+                      <KPICard label="Monthly Recurring Revenue" value={`$${d.revenue.mrr}`}                                                                        accent="green" />
+                      <KPICard label="Paid Subscribers"          value={fmt((d.revenue.tierCounts.basic ?? 0) + (d.revenue.tierCounts.premium ?? 0))}               accent="amber" />
+                      <KPICard label="Avg Revenue / Vendor"      value={avgRev}                                                                                     accent="teal" />
+                      <KPICard label="Monthly Churn Rate"        value="—"                                                                                          accent="red" />
+                    </div>
+
+                    <div className="cr-2">
+                      <ChartCard title="Revenue by Tier" sub="Breakdown by subscription plan">
+                        <canvas ref={rvBar1} style={{ width: '100%', height: 180, display: 'block' }} />
+                      </ChartCard>
+                      <ChartCard title="Vendor Count by Tier" sub="Subscription breakdown">
+                        <canvas ref={rvBar2} style={{ width: '100%', height: 180, display: 'block' }} />
+                      </ChartCard>
+                    </div>
+
+                    <div className="cr-2">
+                      <ChartCard title="Vendor Conversion Funnel" sub="Free → Basic → Premium">
+                        <div>
+                          {[
+                            { label: 'Signed Up (Total)',       count: d.vendors.total,                                                          color: '#00D4B8' },
+                            { label: 'Generated First Deal',    count: d.vendors.active,                                                         color: '#3B82F6' },
+                            { label: 'Active (Posted ≥1 Deal)', count: d.vendors.active,                                                         color: '#FFB800' },
+                            { label: 'Upgraded to Basic ($10)', count: d.revenue.tierCounts.basic ?? 0,                                          color: '#22C55E' },
+                            { label: 'Upgraded to Premium ($20)',count: d.revenue.tierCounts.premium ?? 0,                                       color: '#FF4D6D' },
+                          ].map((step, i) => {
+                            const pct = d.vendors.total > 0 ? Math.max((step.count / d.vendors.total) * 100, step.count > 0 ? 8 : 0) : 0;
+                            return (
+                              <div key={i} style={{ marginBottom: 10 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#C8D8E8', marginBottom: 5 }}>
+                                  <span>{step.label}</span>
+                                  <span style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.7rem', color: '#4A6A8A' }}>{step.count} vendors</span>
+                                </div>
+                                <div className="funnel-bar" style={{ background: step.color, width: `${pct}%` }}>{step.count}</div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </ChartCard>
+
+                      <ChartCard title="Recent Transactions" meta="last payments" noPad>
+                        <table className="data-table">
+                          <thead><tr><th>Vendor</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead>
+                          <tbody>
+                            {d.vendors.list.filter(v => v.tier !== 'free').slice(0, 8).map(v => (
+                              <tr key={v.id}>
+                                <td><strong style={{ color: '#fff' }}>{v.name}</strong></td>
+                                <td><Pill label={v.tier} color={v.tier === 'premium' ? 'amber' : 'teal'} /></td>
+                                <td style={{ fontFamily: 'JetBrains Mono,monospace', color: '#22C55E', fontWeight: 600 }}>${v.tier === 'premium' ? '20.00' : '10.00'}</td>
+                                <td><Pill label="paid" color="green" /></td>
+                              </tr>
+                            ))}
+                            {d.vendors.list.filter(v => v.tier !== 'free').length === 0 && <tr><td colSpan={4} style={{ textAlign: 'center', color: '#4A6A8A', fontFamily: 'JetBrains Mono,monospace', padding: '20px 0' }}>No paid vendors yet.</td></tr>}
+                          </tbody>
+                        </table>
+                      </ChartCard>
+                    </div>
+                  </div>
+                )}
+
+                {/* ══════════════════════════════════════════
+                    DEALS
+                ══════════════════════════════════════════ */}
+                {section === 'deals' && (
+                  <div>
+                    <div style={{ marginBottom: 20 }}>
+                      <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff' }}>Deal Performance Report</div>
+                      <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.65rem', color: '#4A6A8A', marginTop: 3 }}>Impressions, clicks, CTR, and top-performing deals by category</div>
+                    </div>
+
+                    <div className="kpi-row-4">
+                      <KPICard label="Active Deals"       value={fmt(d.deals.totalActive)}           accent="blue" />
+                      <KPICard label="Total Impressions"  value={fmt(d.overview.totalViews)}          accent="teal"  change={rdTrend} />
+                      <KPICard label="Avg CTR"            value={rdRate}                             accent="amber" />
+                      <KPICard label="Total Redemptions"  value={fmt(d.overview.totalRedemptions)}   accent="green" />
+                    </div>
+
+                    <div className="cr-2">
+                      <ChartCard title="Impressions vs Clicks" sub="Daily over selected period" right={<Legend items={[{ color: '#00D4B8', label: 'Impressions' }, { color: '#FFB800', label: 'Clicks' }]} />}>
+                        <canvas ref={dlLine} style={{ width: '100%', height: 180, display: 'block' }} />
+                      </ChartCard>
+                      <ChartCard title="Deals by Category" sub="Active count + CTR">
+                        <canvas ref={dlCat} style={{ width: '100%', height: 180, display: 'block' }} />
+                      </ChartCard>
+                    </div>
+
+                    <div className="cr-1">
+                      <ChartCard title="All Deals Performance Table" meta="sorted by redemptions" noPad>
+                        <table className="data-table">
+                          <thead><tr><th>#</th><th>Deal</th><th>Vendor</th><th>Category</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Redemptions</th><th>Status</th></tr></thead>
+                          <tbody>
+                            {d.deals.topDeals.map((deal, i) => (
+                              <tr key={deal.id}>
+                                <td style={{ color: '#4A6A8A', fontFamily: 'JetBrains Mono,monospace' }}>{String(i + 1).padStart(2, '0')}</td>
+                                <td><strong style={{ color: '#fff' }}>{deal.title}</strong></td>
+                                <td>{deal.vendor}</td>
+                                <td><Pill label={deal.category ?? '—'} color="teal" /></td>
+                                <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{deal.views.toLocaleString()}</td>
+                                <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{deal.redemptions}</td>
+                                <td><Pill label={deal.ctr} color={parseFloat(deal.ctr) >= 12 ? 'green' : parseFloat(deal.ctr) >= 9 ? 'teal' : 'amber'} /></td>
+                                <td><strong style={{ color: '#fff', fontFamily: 'JetBrains Mono,monospace' }}>{deal.redemptions}</strong></td>
+                                <td><Pill label={deal.isActive ? 'active' : 'paused'} color={deal.isActive ? 'green' : 'amber'} /></td>
+                              </tr>
+                            ))}
+                            {d.deals.topDeals.length === 0 && <tr><td colSpan={9} style={{ textAlign: 'center', color: '#4A6A8A', fontFamily: 'JetBrains Mono,monospace', padding: '20px 0' }}>No deals yet.</td></tr>}
+                          </tbody>
+                        </table>
+                      </ChartCard>
+                    </div>
+                  </div>
+                )}
+
+                {/* ══════════════════════════════════════════
+                    VENDORS
+                ══════════════════════════════════════════ */}
+                {section === 'vendors' && (
+                  <div>
+                    <div style={{ marginBottom: 20 }}>
+                      <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff' }}>Vendor Report</div>
+                      <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.65rem', color: '#4A6A8A', marginTop: 3 }}>Sign-ups, activity, platform, churn</div>
+                    </div>
+
+                    <div className="kpi-row-4">
+                      <KPICard label="Total Vendors"      value={fmt(d.vendors.total)}                                            accent="green" change={vnTrend} />
+                      <KPICard label="Active This Month"  value={fmt(d.vendors.active)}                                           accent="teal" />
+                      <KPICard label="New This Month"     value={fmt(d.traffic.vendorSignupsByDay.reduce((s, v) => s + v, 0))}   accent="amber" />
+                      <KPICard label="Churned This Month" value="—"                                                              accent="red" />
+                    </div>
+
+                    <div className="cr-2">
+                      <ChartCard title="Vendor Sign-Ups" sub="New vendors over selected period">
+                        <canvas ref={vnBar} style={{ width: '100%', height: 180, display: 'block' }} />
+                      </ChartCard>
+
+                      <ChartCard title="Vendors by Tier">
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                          {[
+                            { label: 'Premium ($20/mo)', val: d.vendors.tierCounts.premium ?? 0, color: '#FFB800' },
+                            { label: 'Basic ($10/mo)',   val: d.vendors.tierCounts.basic ?? 0,   color: '#00D4B8' },
+                            { label: 'Free',             val: d.vendors.tierCounts.free ?? 0,    color: '#4A6A8A' },
+                          ].map(row => (
+                            <div key={row.label}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+                                <span style={{ fontSize: '0.78rem', color: '#C8D8E8' }}>{row.label}</span>
+                                <span style={{ fontWeight: 700, color: '#fff', fontSize: '0.85rem', fontFamily: 'JetBrains Mono,monospace' }}>
+                                  {row.val} <span style={{ color: '#4A6A8A', fontSize: '0.72rem', fontWeight: 400 }}>({d.vendors.total > 0 ? ((row.val / d.vendors.total) * 100).toFixed(1) : 0}%)</span>
+                                </span>
+                              </div>
+                              <div className="ms-bar"><div className="ms-fill" style={{ width: d.vendors.total > 0 ? `${(row.val / d.vendors.total) * 100}%` : '0%', background: row.color }} /></div>
+                            </div>
+                          ))}
+                        </div>
+                      </ChartCard>
+                    </div>
+
+                    <div className="cr-1">
+                      <ChartCard title="Vendor Roster" meta="sorted by revenue contribution" noPad>
+                        <table className="data-table">
+                          <thead><tr><th>Vendor</th><th>Category</th><th>Plan</th><th>Deals</th><th>Redemptions</th><th>Revenue</th><th>Joined</th><th>Status</th></tr></thead>
+                          <tbody>
+                            {d.vendors.list.map(v => (
+                              <tr key={v.id}>
+                                <td><strong style={{ color: '#fff' }}>{v.name}</strong></td>
+                                <td><Pill label={v.category || 'other'} color="blue" /></td>
+                                <td><Pill label={v.tier} color={v.tier === 'premium' ? 'amber' : v.tier === 'basic' ? 'teal' : 'blue'} /></td>
+                                <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{v.deals}</td>
+                                <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{v.redemptions}</td>
+                                <td style={{ color: '#22C55E', fontFamily: 'JetBrains Mono,monospace', fontWeight: 600 }}>${v.tier === 'premium' ? 20 : v.tier === 'basic' ? 10 : 0}/mo</td>
+                                <td style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.72rem', color: '#4A6A8A' }}>{new Date(v.joinedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+                                <td><Pill label={v.active ? 'active' : 'inactive'} color={v.active ? 'green' : 'red'} /></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </ChartCard>
+                    </div>
+                  </div>
+                )}
+
+                {/* ══════════════════════════════════════════
+                    REDEMPTIONS
+                ══════════════════════════════════════════ */}
+                {section === 'redemptions' && (
+                  <div>
+                    <div style={{ marginBottom: 20 }}>
+                      <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff' }}>Coupon Redemptions Report</div>
+                      <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.65rem', color: '#4A6A8A', marginTop: 3 }}>QR scans, code entries, by time of day, by category</div>
+                    </div>
+
+                    <div className="kpi-row-4">
+                      <KPICard label="Total Redemptions"    value={fmt(d.redemptions.total)}         accent="teal"  change={rdTrend} />
+                      <KPICard label="QR Scan Redemptions"  value={fmt(d.redemptions.byMethod.qr)}   accent="blue" />
+                      <KPICard label="Code Entry"           value={fmt(d.redemptions.byMethod.link)} accent="amber" />
+                      <KPICard label="Etsy Click-Throughs"  value="—"                               accent="green" />
+                    </div>
+
+                    <div className="cr-2">
+                      <ChartCard title="Redemptions Over Time" sub="Daily QR + code redemptions" right={<Legend items={[{ color: '#00D4B8', label: 'QR Scans' }, { color: '#3B82F6', label: 'Code Entry' }]} />}>
+                        <canvas ref={rdLine} style={{ width: '100%', height: 180, display: 'block' }} />
+                      </ChartCard>
+                      <ChartCard title="Redemptions by Category">
+                        <canvas ref={rdCat} style={{ width: '100%', height: 180, display: 'block' }} />
+                      </ChartCard>
+                    </div>
+
+                    <div className="cr-1">
+                      <ChartCard title="Redemptions by Hour of Day" sub="Average per hour — shows peak deal redemption windows">
+                        <canvas ref={rdHour} style={{ width: '100%', height: 140, display: 'block' }} />
+                      </ChartCard>
+                    </div>
+                  </div>
+                )}
+
+                {/* ══════════════════════════════════════════
+                    ACTIVITY LOG
+                ══════════════════════════════════════════ */}
+                {section === 'activity' && (
+                  <div>
+                    <div style={{ marginBottom: 20 }}>
+                      <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff' }}>Activity Log</div>
+                      <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.65rem', color: '#4A6A8A', marginTop: 3 }}>All platform events — vendor sign-ups, deal posts, redemptions</div>
+                    </div>
+                    <div style={{ background: '#0D1520', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, overflow: 'hidden' }}>
+                      <table className="data-table">
+                        <thead><tr><th>Time</th><th>Event</th><th>Entity</th><th>Detail</th><th>Type</th></tr></thead>
+                        <tbody>
+                          {d.activity.map((item, i) => (
+                            <tr key={i}>
+                              <td style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.7rem', color: '#4A6A8A' }}>{fmtDate(item.time)}</td>
+                              <td><Pill label={item.type.replace('_', ' ')} color={ACT_PILL[item.type] ?? 'blue'} /></td>
+                              <td><strong style={{ color: '#fff' }}>{item.sub}</strong></td>
+                              <td style={{ color: '#4A6A8A', fontSize: '0.76rem' }}>{item.label}</td>
+                              <td><span style={{ fontSize: '1.1rem' }}>{item.icon}</span></td>
+                            </tr>
+                          ))}
+                          {d.activity.length === 0 && (
+                            <tr><td colSpan={5} style={{ textAlign: 'center', color: '#4A6A8A', fontFamily: 'JetBrains Mono,monospace', padding: '30px 0' }}>No activity in this period.</td></tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
-          <button
-            onClick={async () => {
-              await fetch('/api/admin/auth/logout', { method: 'POST' });
-              window.location.href = '/admin/login';
-            }}
-            style={{ padding:'5px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.1)', background:'transparent', color:'rgba(255,255,255,0.4)', fontSize:'0.68rem', cursor:'pointer', fontFamily:'monospace' }}
-          >
-            Log out
-          </button>
         </div>
       </div>
-
-      {/* ── Main ─────────────────────────────────────────────── */}
-      <div style={{ overflowY:'auto', display:'flex', flexDirection:'column', height:'100vh' }}>
-
-        {/* Top bar */}
-        <div style={{ background:'#0D1520', borderBottom:'1px solid rgba(255,255,255,0.07)', padding:'14px 24px', display:'flex', alignItems:'center', gap:12, position:'sticky', top:0, zIndex:10 }}>
-          <div style={{ flex:1 }}>
-            <div style={{ fontSize:'1.1rem', fontWeight:700, color:'#fff' }}>{SECTION_TITLES[section]}</div>
-            {lastUpdated && <div style={{ fontSize:'0.62rem', color:'rgba(255,255,255,0.25)', fontFamily:'monospace' }}>Updated {lastUpdated}</div>}
-          </div>
-
-          {/* Date range */}
-          <div style={{ display:'flex', gap:4 }}>
-            {RANGES.map(r => (
-              <button key={r.id} onClick={() => setRange(r.id)}
-                style={{ padding:'5px 12px', borderRadius:6, border:'1px solid rgba(255,255,255,0.1)', background: range === r.id ? '#00D4B8' : 'transparent', color: range === r.id ? '#000' : 'rgba(255,255,255,0.5)', fontSize:'0.72rem', fontWeight:600, cursor:'pointer', transition:'all 0.15s' }}>
-                {r.label}
-              </button>
-            ))}
-          </div>
-
-          <button onClick={fetchData} disabled={loading}
-            style={{ padding:'7px 14px', borderRadius:7, border:'1px solid rgba(255,255,255,0.1)', background:'transparent', color:'rgba(255,255,255,0.6)', fontSize:'0.72rem', cursor:'pointer' }}>
-            {loading ? '⟳ Loading…' : '⟳ Refresh'}
-          </button>
-
-          <button onClick={csvExports[section]}
-            style={{ padding:'7px 16px', borderRadius:7, border:'none', background:'#00D4B8', color:'#000', fontSize:'0.72rem', fontWeight:700, cursor:'pointer' }}>
-            ⬇ Export CSV
-          </button>
-        </div>
-
-        {/* Content */}
-        <div style={{ flex:1, padding:24 }}>
-          {loading && !d ? (
-            <div style={{ textAlign:'center', padding:80, color:'rgba(255,255,255,0.3)', fontFamily:'monospace', fontSize:'0.9rem' }}>⟳ Loading analytics…</div>
-          ) : !d ? null : (
-
-            <>
-              {/* ── OVERVIEW ──────────────────────────────────── */}
-              {section === 'overview' && (
-                <div>
-                  <div style={{ display:'grid', gridTemplateColumns:'repeat(5,1fr)', gap:12, marginBottom:20 }}>
-                    {[
-                      { label:'Active Vendors',     val: fmtNum(d.overview.activeVendors),     color:'#00D4B8' },
-                      { label:'Active Deals',        val: fmtNum(d.overview.activeDeals),        color:'#3B82F6' },
-                      { label:'Total Views',         val: fmtNum(d.overview.totalViews),         color:'#FFB800' },
-                      { label:'Total Redemptions',   val: fmtNum(d.overview.totalRedemptions),   color:'#22C55E' },
-                      { label:'MRR',                 val: `$${d.overview.mrr}`,                  color:'#A855F7' },
-                    ].map(({ label, val, color }) => (
-                      <div key={label} style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'16px 18px' }}>
-                        <div style={{ fontSize:'1.6rem', fontWeight:800, color, letterSpacing:'-0.5px' }}>{val}</div>
-                        <div style={{ fontSize:'0.72rem', color:'rgba(255,255,255,0.35)', marginTop:4, fontFamily:'monospace' }}>{label}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ display:'grid', gridTemplateColumns:'2fr 1fr', gap:16, marginBottom:16 }}>
-                    <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                      <div style={{ fontWeight:600, color:'#fff', marginBottom:4 }}>Redemptions & Vendor Signups Over Time</div>
-                      <div style={{ fontSize:'0.62rem', color:'rgba(255,255,255,0.3)', fontFamily:'monospace', marginBottom:12 }}>
-                        <span style={{ color:'#00D4B8' }}>— Redemptions</span> &nbsp; <span style={{ color:'#FFB800' }}>— Signups</span>
-                      </div>
-                      <canvas ref={chartRefs.trafficLine} style={{ width:'100%', height:160, display:'block' }} />
-                    </div>
-                    <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                      <div style={{ fontWeight:600, color:'#fff', marginBottom:4 }}>Vendors by Tier</div>
-                      <canvas ref={chartRefs.tierDonut} style={{ width:110, height:110, display:'block', margin:'12px auto' }} />
-                      <div style={{ display:'flex', flexDirection:'column', gap:6, marginTop:8 }}>
-                        {[['Free','#4A6A8A', d.overview.tierCounts.free],['Basic','#00D4B8',d.overview.tierCounts.basic],['Premium','#FFB800',d.overview.tierCounts.premium]].map(([label,color,count]) => (
-                          <div key={String(label)} style={{ display:'flex', alignItems:'center', gap:8, fontSize:'0.75rem' }}>
-                            <div style={{ width:8, height:8, borderRadius:'50%', background:String(color), flexShrink:0 }} />
-                            <span style={{ color:'rgba(255,255,255,0.5)', flex:1 }}>{label}</span>
-                            <span style={{ color:'#fff', fontWeight:600 }}>{count}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Top deals table */}
-                  <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                    <div style={{ fontWeight:600, color:'#fff', marginBottom:12 }}>Top Deals by Redemptions</div>
-                    <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'0.78rem' }}>
-                      <thead>
-                        <tr style={{ borderBottom:'1px solid rgba(255,255,255,0.07)' }}>
-                          {['#','Deal','Vendor','Category','Views','Redemptions','CTR'].map(h => (
-                            <th key={h} style={{ padding:'6px 10px', textAlign:'left', color:'rgba(255,255,255,0.3)', fontFamily:'monospace', fontSize:'0.65rem', fontWeight:500 }}>{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {d.deals.topDeals.slice(0, 8).map((deal, i) => (
-                          <tr key={deal.id} style={{ borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
-                            <td style={{ padding:'8px 10px', color:'rgba(255,255,255,0.25)', fontFamily:'monospace' }}>{i + 1}</td>
-                            <td style={{ padding:'8px 10px', color:'#fff', fontWeight:600 }}>{deal.title}</td>
-                            <td style={{ padding:'8px 10px', color:'rgba(255,255,255,0.5)' }}>{deal.vendor}</td>
-                            <td style={{ padding:'8px 10px' }}><span style={{ background:'rgba(0,212,184,0.1)', color:'#00D4B8', borderRadius:4, padding:'1px 6px', fontSize:'0.65rem' }}>{deal.category ?? '—'}</span></td>
-                            <td style={{ padding:'8px 10px', fontFamily:'monospace' }}>{deal.views.toLocaleString()}</td>
-                            <td style={{ padding:'8px 10px', fontFamily:'monospace' }}>{deal.redemptions.toLocaleString()}</td>
-                            <td style={{ padding:'8px 10px', color:'#00D4B8', fontFamily:'monospace', fontWeight:600 }}>{deal.ctr}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* ── TRAFFIC ───────────────────────────────────── */}
-              {section === 'traffic' && (
-                <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-                  <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:12 }}>
-                    {[
-                      { label:'Total Redemptions', val: fmtNum(d.redemptions.total), color:'#00D4B8' },
-                      { label:'New Vendors', val: fmtNum(d.traffic.vendorSignupsByDay.reduce((s,v)=>s+v,0)), color:'#FFB800' },
-                      { label:'QR vs Link', val: `${d.redemptions.byMethod.qr} QR / ${d.redemptions.byMethod.link} Link`, color:'#3B82F6' },
-                    ].map(({ label, val, color }) => (
-                      <div key={label} style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'16px 18px' }}>
-                        <div style={{ fontSize:'1.4rem', fontWeight:800, color, letterSpacing:'-0.5px' }}>{val}</div>
-                        <div style={{ fontSize:'0.72rem', color:'rgba(255,255,255,0.35)', marginTop:4, fontFamily:'monospace' }}>{label}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                    <div style={{ fontWeight:600, color:'#fff', marginBottom:4 }}>Redemptions Over Time</div>
-                    <div style={{ fontSize:'0.62rem', color:'rgba(255,255,255,0.3)', fontFamily:'monospace', marginBottom:12 }}>
-                      <span style={{ color:'#00D4B8' }}>— Redemptions</span> &nbsp; <span style={{ color:'#FFB800' }}>— Vendor Signups</span>
-                    </div>
-                    <canvas ref={chartRefs.trafficLine} style={{ width:'100%', height:180, display:'block' }} />
-                  </div>
-                </div>
-              )}
-
-              {/* ── REVENUE ───────────────────────────────────── */}
-              {section === 'revenue' && (
-                <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-                  <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:12 }}>
-                    {[
-                      { label:'MRR', val:`$${d.revenue.mrr}`, color:'#22C55E' },
-                      { label:'Free Vendors', val:String(d.revenue.tierCounts.free), color:'#4A6A8A' },
-                      { label:'Basic ($10/mo)', val:String(d.revenue.tierCounts.basic), color:'#00D4B8' },
-                      { label:'Premium ($20/mo)', val:String(d.revenue.tierCounts.premium), color:'#FFB800' },
-                    ].map(({ label, val, color }) => (
-                      <div key={label} style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'16px 18px' }}>
-                        <div style={{ fontSize:'1.5rem', fontWeight:800, color, letterSpacing:'-0.5px' }}>{val}</div>
-                        <div style={{ fontSize:'0.72rem', color:'rgba(255,255,255,0.35)', marginTop:4, fontFamily:'monospace' }}>{label}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                    <div style={{ fontWeight:600, color:'#fff', marginBottom:12 }}>Subscription Tier Breakdown</div>
-                    <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'0.82rem' }}>
-                      <thead>
-                        <tr style={{ borderBottom:'1px solid rgba(255,255,255,0.07)' }}>
-                          {['Tier','Vendors','Revenue/mo','% of MRR'].map(h => (
-                            <th key={h} style={{ padding:'6px 10px', textAlign:'left', color:'rgba(255,255,255,0.3)', fontFamily:'monospace', fontSize:'0.65rem' }}>{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {d.revenue.tierBreakdown.map(row => (
-                          <tr key={row.tier} style={{ borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
-                            <td style={{ padding:'10px 10px', color:'#fff', fontWeight:600 }}>{row.tier}</td>
-                            <td style={{ padding:'10px 10px', fontFamily:'monospace' }}>{row.count}</td>
-                            <td style={{ padding:'10px 10px', color:'#22C55E', fontFamily:'monospace', fontWeight:600 }}>${row.revenue}</td>
-                            <td style={{ padding:'10px 10px', fontFamily:'monospace', color:'rgba(255,255,255,0.5)' }}>{d.revenue.mrr > 0 ? ((row.revenue / d.revenue.mrr) * 100).toFixed(0) + '%' : '—'}</td>
-                          </tr>
-                        ))}
-                        <tr style={{ borderTop:'2px solid rgba(255,255,255,0.1)' }}>
-                          <td colSpan={2} style={{ padding:'10px', color:'rgba(255,255,255,0.5)', fontSize:'0.72rem' }}>Total MRR</td>
-                          <td style={{ padding:'10px', color:'#22C55E', fontWeight:800, fontSize:'1rem', fontFamily:'monospace' }}>${d.revenue.mrr}</td>
-                          <td />
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* ── DEALS ─────────────────────────────────────── */}
-              {section === 'deals' && (
-                <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-                  <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:12 }}>
-                    {[
-                      { label:'Active Deals', val:String(d.deals.totalActive), color:'#00D4B8' },
-                      { label:'Total Deals', val:String(d.deals.totalAll), color:'#3B82F6' },
-                      { label:'Total Redemptions', val: fmtNum(d.overview.totalRedemptions), color:'#22C55E' },
-                    ].map(({ label, val, color }) => (
-                      <div key={label} style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'16px 18px' }}>
-                        <div style={{ fontSize:'1.5rem', fontWeight:800, color, letterSpacing:'-0.5px' }}>{val}</div>
-                        <div style={{ fontSize:'0.72rem', color:'rgba(255,255,255,0.35)', marginTop:4, fontFamily:'monospace' }}>{label}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                    <div style={{ fontWeight:600, color:'#fff', marginBottom:12 }}>All Deals — Performance</div>
-                    <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'0.78rem' }}>
-                      <thead>
-                        <tr style={{ borderBottom:'1px solid rgba(255,255,255,0.07)' }}>
-                          {['#','Deal','Vendor','Category','Views','Redeemed','CTR','Status'].map(h => (
-                            <th key={h} style={{ padding:'6px 10px', textAlign:'left', color:'rgba(255,255,255,0.3)', fontFamily:'monospace', fontSize:'0.65rem', fontWeight:500 }}>{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {d.deals.topDeals.map((deal, i) => (
-                          <tr key={deal.id} style={{ borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
-                            <td style={{ padding:'8px 10px', color:'rgba(255,255,255,0.25)', fontFamily:'monospace' }}>{i + 1}</td>
-                            <td style={{ padding:'8px 10px', color:'#fff', fontWeight:600, maxWidth:200 }}>{deal.title}</td>
-                            <td style={{ padding:'8px 10px', color:'rgba(255,255,255,0.5)' }}>{deal.vendor}</td>
-                            <td style={{ padding:'8px 10px' }}><span style={{ background:'rgba(0,212,184,0.1)', color:'#00D4B8', borderRadius:4, padding:'1px 6px', fontSize:'0.65rem' }}>{deal.category ?? '—'}</span></td>
-                            <td style={{ padding:'8px 10px', fontFamily:'monospace' }}>{deal.views.toLocaleString()}</td>
-                            <td style={{ padding:'8px 10px', fontFamily:'monospace' }}>{deal.redemptions.toLocaleString()}</td>
-                            <td style={{ padding:'8px 10px', color:'#00D4B8', fontFamily:'monospace', fontWeight:600 }}>{deal.ctr}</td>
-                            <td style={{ padding:'8px 10px' }}>
-                              <span style={{ fontSize:'0.65rem', padding:'2px 7px', borderRadius:4, background: deal.isActive ? 'rgba(34,197,94,0.15)' : 'rgba(255,77,109,0.1)', color: deal.isActive ? '#22C55E' : '#FF4D6D' }}>
-                                {deal.isActive ? 'Active' : 'Paused'}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* ── VENDORS ───────────────────────────────────── */}
-              {section === 'vendors' && (
-                <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-                  <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:12 }}>
-                    {[
-                      { label:'Total Vendors', val:String(d.vendors.total), color:'#fff' },
-                      { label:'Active', val:String(d.vendors.active), color:'#22C55E' },
-                      { label:'Free', val:String(d.vendors.tierCounts.free ?? 0), color:'#4A6A8A' },
-                      { label:'Paid (Basic+Premium)', val:String((d.vendors.tierCounts.basic ?? 0)+(d.vendors.tierCounts.premium ?? 0)), color:'#FFB800' },
-                    ].map(({ label, val, color }) => (
-                      <div key={label} style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'16px 18px' }}>
-                        <div style={{ fontSize:'1.5rem', fontWeight:800, color, letterSpacing:'-0.5px' }}>{val}</div>
-                        <div style={{ fontSize:'0.72rem', color:'rgba(255,255,255,0.35)', marginTop:4, fontFamily:'monospace' }}>{label}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                    <div style={{ fontWeight:600, color:'#fff', marginBottom:12 }}>Vendor Signups Over Time</div>
-                    <canvas ref={chartRefs.vendorBar} style={{ width:'100%', height:120, display:'block' }} />
-                  </div>
-                  <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                    <div style={{ fontWeight:600, color:'#fff', marginBottom:12 }}>All Vendors</div>
-                    <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'0.78rem' }}>
-                      <thead>
-                        <tr style={{ borderBottom:'1px solid rgba(255,255,255,0.07)' }}>
-                          {['Business','Tier','Deals','Redemptions','Joined','Status'].map(h => (
-                            <th key={h} style={{ padding:'6px 10px', textAlign:'left', color:'rgba(255,255,255,0.3)', fontFamily:'monospace', fontSize:'0.65rem' }}>{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {d.vendors.list.slice(0, 30).map(v => (
-                          <tr key={v.id} style={{ borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
-                            <td style={{ padding:'8px 10px', color:'#fff', fontWeight:600 }}>{v.name}</td>
-                            <td style={{ padding:'8px 10px' }}>
-                              <span style={{ fontSize:'0.65rem', padding:'2px 7px', borderRadius:4, background: v.tier==='premium'?'rgba(255,184,0,0.15)':v.tier==='basic'?'rgba(0,212,184,0.1)':'rgba(255,255,255,0.06)', color:v.tier==='premium'?'#FFB800':v.tier==='basic'?'#00D4B8':'rgba(255,255,255,0.4)' }}>{v.tier}</span>
-                            </td>
-                            <td style={{ padding:'8px 10px', fontFamily:'monospace' }}>{v.deals}</td>
-                            <td style={{ padding:'8px 10px', fontFamily:'monospace' }}>{v.redemptions}</td>
-                            <td style={{ padding:'8px 10px', color:'rgba(255,255,255,0.4)', fontFamily:'monospace', fontSize:'0.7rem' }}>{new Date(v.joinedAt).toLocaleDateString()}</td>
-                            <td style={{ padding:'8px 10px' }}>
-                              <span style={{ fontSize:'0.65rem', padding:'2px 7px', borderRadius:4, background: v.active?'rgba(34,197,94,0.15)':'rgba(255,77,109,0.1)', color:v.active?'#22C55E':'#FF4D6D' }}>
-                                {v.active ? 'Active' : 'Inactive'}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* ── REDEMPTIONS ───────────────────────────────── */}
-              {section === 'redemptions' && (
-                <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-                  <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:12 }}>
-                    {[
-                      { label:'Redemptions in Period', val: fmtNum(d.redemptions.total), color:'#00D4B8' },
-                      { label:'QR Scans', val: fmtNum(d.redemptions.byMethod.qr), color:'#3B82F6' },
-                      { label:'Link Clicks', val: fmtNum(d.redemptions.byMethod.link), color:'#FFB800' },
-                    ].map(({ label, val, color }) => (
-                      <div key={label} style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'16px 18px' }}>
-                        <div style={{ fontSize:'1.5rem', fontWeight:800, color, letterSpacing:'-0.5px' }}>{val}</div>
-                        <div style={{ fontSize:'0.72rem', color:'rgba(255,255,255,0.35)', marginTop:4, fontFamily:'monospace' }}>{label}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ display:'grid', gridTemplateColumns:'2fr 1fr', gap:16 }}>
-                    <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                      <div style={{ fontWeight:600, color:'#fff', marginBottom:12 }}>Redemptions by Day</div>
-                      <canvas ref={chartRefs.redeemBar} style={{ width:'100%', height:140, display:'block' }} />
-                    </div>
-                    <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                      <div style={{ fontWeight:600, color:'#fff', marginBottom:4 }}>QR vs Link</div>
-                      <canvas ref={chartRefs.methodDonut} style={{ width:110, height:110, display:'block', margin:'12px auto' }} />
-                      <div style={{ display:'flex', flexDirection:'column', gap:6, marginTop:8 }}>
-                        {[['QR Scan','#00D4B8',d.redemptions.byMethod.qr],['Link Click','#FFB800',d.redemptions.byMethod.link]].map(([l,c,v]) => (
-                          <div key={String(l)} style={{ display:'flex', alignItems:'center', gap:8, fontSize:'0.75rem' }}>
-                            <div style={{ width:8, height:8, borderRadius:'50%', background:String(c), flexShrink:0 }} />
-                            <span style={{ flex:1, color:'rgba(255,255,255,0.5)' }}>{l}</span>
-                            <span style={{ color:'#fff', fontWeight:600 }}>{v}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                    <div style={{ fontWeight:600, color:'#fff', marginBottom:12 }}>Redemptions by Hour of Day (All Time)</div>
-                    <canvas ref={chartRefs.hourBar} style={{ width:'100%', height:100, display:'block' }} />
-                    <div style={{ display:'flex', justifyContent:'space-between', marginTop:4 }}>
-                      {['12am','3am','6am','9am','12pm','3pm','6pm','9pm'].map(l => (
-                        <span key={l} style={{ fontSize:'0.6rem', color:'rgba(255,255,255,0.25)', fontFamily:'monospace' }}>{l}</span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ── ACTIVITY ──────────────────────────────────── */}
-              {section === 'activity' && (
-                <div style={{ background:'#0D1520', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'18px 20px' }}>
-                  <div style={{ fontWeight:600, color:'#fff', marginBottom:16 }}>Activity Log — Last {range}</div>
-                  <div style={{ display:'flex', flexDirection:'column', gap:0 }}>
-                    {d.activity.map((item, i) => (
-                      <div key={i} style={{ display:'flex', alignItems:'flex-start', gap:12, padding:'10px 0', borderBottom:'1px solid rgba(255,255,255,0.04)' }}>
-                        <span style={{ fontSize:'1rem', flexShrink:0, marginTop:1 }}>{item.icon}</span>
-                        <div style={{ flex:1 }}>
-                          <div style={{ fontSize:'0.82rem', color:'#fff', fontWeight:500 }}>{item.label}</div>
-                          {item.sub && <div style={{ fontSize:'0.7rem', color:'rgba(255,255,255,0.35)', marginTop:1 }}>{item.sub}</div>}
-                        </div>
-                        <div style={{ fontSize:'0.65rem', color:'rgba(255,255,255,0.25)', fontFamily:'monospace', flexShrink:0, textAlign:'right' }}>
-                          {item.time ? fmtDate(item.time) : '—'}
-                        </div>
-                      </div>
-                    ))}
-                    {d.activity.length === 0 && (
-                      <div style={{ color:'rgba(255,255,255,0.25)', fontFamily:'monospace', padding:'24px 0', textAlign:'center' }}>No activity in this period.</div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+    </>
   );
 }

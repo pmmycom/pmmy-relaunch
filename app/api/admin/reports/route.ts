@@ -120,13 +120,14 @@ export async function GET(request: NextRequest) {
 
   // ── Vendors list ─────────────────────────────────────────────
   const vendorList = allVendors.map(v => ({
-    id:    v.id,
-    name:  v.business_name,
-    tier:  v.subscription_tier,
-    deals: allDeals.filter(d => d.vendor_id === v.id).length,
+    id:          v.id,
+    name:        v.business_name,
+    category:    v.category ?? '',
+    tier:        v.subscription_tier,
+    deals:       allDeals.filter(d => d.vendor_id === v.id).length,
     redemptions: allDeals.filter(d => d.vendor_id === v.id).reduce((s, d) => s + (d.redemptions || 0), 0),
-    joinedAt: v.created_at,
-    active: v.is_active,
+    joinedAt:    v.created_at,
+    active:      v.is_active,
   }));
 
   // ── Activity log ─────────────────────────────────────────────
