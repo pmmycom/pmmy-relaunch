@@ -6,11 +6,11 @@ import QRCode from 'react-qr-code';
 // ─── Types ────────────────────────────────────────────────────────
 interface VendorInfo {
   business_name: string;
-  location_lat: number;
-  location_lng: number;
-  zip_code: string;
-  website?: string;
-  etsy_shop_id?: string;
+  location_lat: number | null;
+  location_lng: number | null;
+  zip_code: string | null;
+  website?: string | null;
+  etsy_shop_id?: string | null;
 }
 
 interface BrowseDeal {
@@ -30,17 +30,14 @@ interface BrowseDeal {
   destination_url: string | null;
   created_at: string;
   vendors: VendorInfo | null;
-  _distanceMi?: number;
+  _distanceMi?: number | null;
 }
 
-interface UserLocation {
-  lat: number;
-  lng: number;
-}
+interface UserLocation { lat: number; lng: number }
 
 // ─── Constants ────────────────────────────────────────────────────
 const CATEGORIES = [
-  { key: 'all',        label: 'All Deals',  emoji: '✨' },
+  { key: 'all',        label: 'All',        emoji: '✨' },
   { key: 'restaurant', label: 'Restaurant', emoji: '🍽️' },
   { key: 'retail',     label: 'Retail',     emoji: '🛍️' },
   { key: 'service',    label: 'Service',    emoji: '🔧' },
@@ -50,28 +47,18 @@ const CATEGORIES = [
 const RADII = [5, 10, 25, 50];
 
 const BANNER_GRADIENT: Record<string, string> = {
-  restaurant: 'linear-gradient(135deg, #C0392B, #E74C3C)',
-  retail:     'linear-gradient(135deg, #4C1D95, #7C3AED)',
-  service:    'linear-gradient(135deg, #0F766E, #14B8A6)',
-  grocery:    'linear-gradient(135deg, #15803D, #22C55E)',
+  restaurant: 'linear-gradient(135deg,#C0392B,#E74C3C)',
+  retail:     'linear-gradient(135deg,#4C1D95,#7C3AED)',
+  service:    'linear-gradient(135deg,#0F766E,#14B8A6)',
+  grocery:    'linear-gradient(135deg,#15803D,#22C55E)',
 };
-
 const CAT_EMOJI: Record<string, string> = {
-  restaurant: '🍽️', retail: '🛍️', service: '🔧', grocery: '🥦',
+  restaurant:'🍽️', retail:'🛍️', service:'🔧', grocery:'🥦',
 };
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://pmmy.com';
 
-// ─── Helpers ─────────────────────────────────────────────────────
-function haversineMi(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 3958.8;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLng = (lng2 - lng1) * Math.PI / 180;
-  const a = Math.sin(dLat / 2) ** 2
-    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
+// ─── Helpers ──────────────────────────────────────────────────────
 function fmtDiscount(d: BrowseDeal): string {
   const v = d.discount_value;
   if (d.discount_type === 'percent')   return `${v}% OFF`;
@@ -81,53 +68,76 @@ function fmtDiscount(d: BrowseDeal): string {
   return String(v);
 }
 
-function fmtTime(start: number | null, end: number | null): string {
-  if (start == null || end == null) return '';
+function fmtTime(s: number | null, e: number | null): string {
+  if (s == null || e == null) return '';
   const h12 = (h: number) => `${h > 12 ? h - 12 : h || 12}${h < 12 ? 'am' : 'pm'}`;
-  return `${h12(start)}–${h12(end)}`;
+  return `${h12(s)}–${h12(e)}`;
 }
 
-function fmtExpiry(expires_at: string | null): { text: string; urgent: boolean } | null {
-  if (!expires_at) return null;
-  const ms = new Date(expires_at).getTime() - Date.now();
-  if (ms < 0) return { text: 'Expired', urgent: true };
-  const days  = Math.floor(ms / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((ms % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-  if (days === 0 && hours < 6) return { text: `Expires in ${hours}h`, urgent: true };
-  if (days === 0)              return { text: 'Expires today',         urgent: true };
-  if (days === 1)              return { text: 'Expires tomorrow',      urgent: false };
-  return { text: `${days} days left`, urgent: false };
+// Live countdown — pass the current `now` timestamp so the component re-renders
+function fmtCountdown(expiresAt: string | null, now: number): { text: string; urgent: boolean; countdown: boolean } | null {
+  if (!expiresAt) return null;
+  const ms = new Date(expiresAt).getTime() - now;
+  if (ms < 0) return { text: 'Expired', urgent: true, countdown: false };
+
+  const totalSec = Math.floor(ms / 1000);
+  const days     = Math.floor(totalSec / 86400);
+  const hours    = Math.floor((totalSec % 86400) / 3600);
+  const mins     = Math.floor((totalSec % 3600) / 60);
+  const secs     = totalSec % 60;
+
+  if (totalSec < 3600) {
+    // Under 1 hour — show live MM:SS
+    return {
+      text: `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`,
+      urgent: true,
+      countdown: true,
+    };
+  }
+  if (hours < 6 && days === 0) {
+    return { text: `${hours}h ${mins}m left`, urgent: true, countdown: true };
+  }
+  if (days === 0) return { text: 'Expires today', urgent: true, countdown: false };
+  if (days === 1) return { text: 'Expires tomorrow', urgent: false, countdown: false };
+  return { text: `${days}d left`, urgent: false, countdown: false };
 }
 
-// ─── Page component ───────────────────────────────────────────────
+// ─── Page ─────────────────────────────────────────────────────────
 export default function DealsPage() {
-  const [deals, setDeals]             = useState<BrowseDeal[]>([]);
-  const [loading, setLoading]         = useState(true);
-  const [search, setSearch]           = useState('');
-  const [debouncedSearch, setDeb]     = useState('');
-  const [category, setCategory]       = useState('all');
-  const [userLoc, setUserLoc]         = useState<UserLocation | null>(null);
-  const [radius, setRadius]           = useState(25);
-  const [locLabel, setLocLabel]       = useState('');
-  const [locLoading, setLocLoading]   = useState(false);
-  const [copiedCode, setCopiedCode]   = useState('');
-  const [expandedQR, setExpandedQR]   = useState<string | null>(null);
+  const [deals,      setDeals]      = useState<BrowseDeal[]>([]);
+  const [loading,    setLoading]    = useState(true);
+  const [search,     setSearch]     = useState('');
+  const [debSearch,  setDebSearch]  = useState('');
+  const [category,   setCategory]   = useState('all');
+  const [userLoc,    setUserLoc]    = useState<UserLocation | null>(null);
+  const [radius,     setRadius]     = useState(25);
+  const [locLabel,   setLocLabel]   = useState('');
+  const [locLoading, setLocLoading] = useState(false);
+  const [copiedCode, setCopiedCode] = useState('');
+  const [expandedQR, setExpandedQR] = useState<string | null>(null);
+  const [now,        setNow]        = useState(() => Date.now());
+  const [sortBy,     setSortBy]     = useState<'distance'|'newest'|'popular'>('distance');
 
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // ── Debounce search ─────────────────────────────────────────────
+  // Live clock — drives countdown timers
   useEffect(() => {
-    const t = setTimeout(() => setDeb(search), 350);
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Search debounce
+  useEffect(() => {
+    const t = setTimeout(() => setDebSearch(search), 350);
     return () => clearTimeout(t);
   }, [search]);
 
-  // ── Browser geolocation ─────────────────────────────────────────
+  // Geolocation + reverse geocode
   useEffect(() => {
-    if (!navigator.geolocation) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
     setLocLoading(true);
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude: lat, longitude: lng } = pos.coords;
+      async ({ coords: { latitude: lat, longitude: lng } }) => {
         setUserLoc({ lat, lng });
         const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
         if (key) {
@@ -135,11 +145,9 @@ export default function DealsPage() {
             const r = await fetch(
               `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&result_type=locality&key=${key}`
             );
-            const data = await r.json();
-            if (data.results?.[0]?.formatted_address) {
-              setLocLabel(data.results[0].formatted_address);
-            }
-          } catch { /* keep silent */ }
+            const d = await r.json();
+            if (d.results?.[0]?.formatted_address) setLocLabel(d.results[0].formatted_address);
+          } catch { /* silent */ }
         }
         setLocLoading(false);
       },
@@ -148,14 +156,19 @@ export default function DealsPage() {
     );
   }, []);
 
-  // ── Fetch deals ─────────────────────────────────────────────────
+  // Fetch — sends lat/lng/radius to API for PostGIS filtering
   const fetchDeals = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (debouncedSearch) params.set('q', debouncedSearch);
-      if (category !== 'all') params.set('category', category);
-      const res = await fetch(`/api/deals/public?${params}`);
+      const p = new URLSearchParams();
+      if (debSearch)      p.set('q', debSearch);
+      if (category !== 'all') p.set('category', category);
+      if (userLoc) {
+        p.set('lat',    String(userLoc.lat));
+        p.set('lng',    String(userLoc.lng));
+        p.set('radius', String(radius));
+      }
+      const res = await fetch(`/api/deals/public?${p}`);
       if (!res.ok) throw new Error('fetch failed');
       const { deals: rows } = await res.json();
       setDeals(rows ?? []);
@@ -164,85 +177,96 @@ export default function DealsPage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, category]);
+  }, [debSearch, category, userLoc, radius]);
 
   useEffect(() => { fetchDeals(); }, [fetchDeals]);
 
-  // ── Computed: attach distance + sort ────────────────────────────
-  const displayDeals = (() => {
-    const mapped = deals.map(d => {
-      const v = d.vendors;
-      const distMi = (userLoc && v)
-        ? haversineMi(userLoc.lat, userLoc.lng, Number(v.location_lat), Number(v.location_lng))
-        : undefined;
-      return { ...d, _distanceMi: distMi };
-    });
+  // Sort client-side (distance already sorted by PostGIS when location active)
+  const sorted = [...deals].sort((a, b) => {
+    if (sortBy === 'newest')  return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    if (sortBy === 'popular') return (b.redemptions || 0) - (a.redemptions || 0);
+    // distance: server already sorted when location active; newest fallback otherwise
+    if (a._distanceMi != null && b._distanceMi != null) return a._distanceMi - b._distanceMi;
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  });
 
-    if (userLoc) {
-      // Filter to radius, then sort nearest first
-      return mapped
-        .filter(d => d._distanceMi == null || d._distanceMi <= radius)
-        .sort((a, b) => (a._distanceMi ?? 9999) - (b._distanceMi ?? 9999));
-    }
-
-    return mapped;
-  })();
-
-  // ── Copy coupon code ─────────────────────────────────────────────
   const copyCode = (code: string) => {
     navigator.clipboard.writeText(code).catch(() => {});
     setCopiedCode(code);
     setTimeout(() => setCopiedCode(c => c === code ? '' : c), 2000);
   };
 
-  // ─── Render ───────────────────────────────────────────────────────
+  // ── Render ──────────────────────────────────────────────────────
   return (
     <main className="browse-page">
 
-      {/* ── Hero bar ─────────────────────────────────────────────── */}
+      {/* ── Hero ───────────────────────────────────────────────── */}
       <div className="browse-hero">
         <div className="browse-hero-inner">
-          <h1 className="browse-hero-title">🗺️ Browse Local Deals</h1>
-          <p className="browse-hero-sub">Scan · Save · Redeem at local businesses near you</p>
+          <div className="browse-eyebrow">
+            <span className="browse-eyebrow-dot" />
+            <span>Live Deals Near You</span>
+          </div>
+          <h1 className="browse-hero-title">Discover Local Deals</h1>
+          <p className="browse-hero-sub">Scan a QR code · Copy a code · Save at checkout</p>
           <div className="browse-search-wrap">
             <span className="browse-search-icon">🔍</span>
             <input
               ref={searchRef}
               className="browse-search"
-              type="text"
+              type="search"
+              inputMode="search"
               placeholder="Search deals, restaurants, services…"
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
             {search && (
-              <button className="browse-search-clear" onClick={() => setSearch('')}>✕</button>
+              <button className="browse-search-clear" onClick={() => setSearch('')} aria-label="Clear">✕</button>
             )}
           </div>
         </div>
       </div>
 
-      {/* ── Filter bar ───────────────────────────────────────────── */}
+      {/* ── Filter bar ─────────────────────────────────────────── */}
       <div className="browse-filters-bar">
         <div className="browse-filters-inner">
 
-          {/* Category pills */}
-          <div className="browse-cat-pills">
-            {CATEGORIES.map(c => (
-              <button
-                key={c.key}
-                className={`browse-cat-pill${category === c.key ? ' active' : ''}`}
-                onClick={() => setCategory(c.key)}
-              >{c.emoji} {c.label}</button>
-            ))}
+          {/* Category + sort row */}
+          <div className="browse-filter-row">
+            <div className="browse-cat-pills">
+              {CATEGORIES.map(c => (
+                <button
+                  key={c.key}
+                  className={`browse-cat-pill${category === c.key ? ' active' : ''}`}
+                  onClick={() => setCategory(c.key)}
+                >
+                  <span>{c.emoji}</span> {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="browse-sort-wrap">
+              <select
+                className="browse-sort-select"
+                value={sortBy}
+                onChange={e => setSortBy(e.target.value as typeof sortBy)}
+              >
+                <option value="distance">📍 Nearest</option>
+                <option value="newest">🕐 Newest</option>
+                <option value="popular">🔥 Popular</option>
+              </select>
+            </div>
           </div>
 
-          {/* Location + radius */}
+          {/* Location + radius row */}
           <div className="browse-loc-row">
             <div className="browse-loc-chip">
-              <span>📍</span>
-              <span className="browse-loc-text">
-                {locLoading ? 'Detecting…' : locLabel || 'Location'}
-              </span>
+              {locLoading ? (
+                <><span>⟳</span><span className="browse-loc-text">Detecting location…</span></>
+              ) : userLoc ? (
+                <><span>📍</span><span className="browse-loc-text">{locLabel || 'Your location'}</span></>
+              ) : (
+                <><span>📍</span><span className="browse-loc-text browse-loc-text--muted">Enable location for nearby deals</span></>
+              )}
             </div>
             {userLoc && (
               <div className="browse-radius-pills">
@@ -259,24 +283,23 @@ export default function DealsPage() {
         </div>
       </div>
 
-      {/* ── Results ──────────────────────────────────────────────── */}
+      {/* ── Results ────────────────────────────────────────────── */}
       <div className="browse-results-wrap">
 
-        {/* Results count */}
         {!loading && (
           <div className="browse-results-meta">
             <span className="browse-live-dot" />
-            {displayDeals.length === 0
+            {sorted.length === 0
               ? 'No deals found'
-              : `${displayDeals.length} deal${displayDeals.length !== 1 ? 's' : ''} found${locLabel ? ` near ${locLabel}` : ''}`
+              : `${sorted.length} deal${sorted.length !== 1 ? 's' : ''} found${locLabel ? ` near ${locLabel}` : ''}`
             }
+            {userLoc && <span className="browse-postgis-badge">📡 PostGIS</span>}
           </div>
         )}
 
-        {/* Skeleton */}
         {loading ? (
           <div className="browse-grid">
-            {[1, 2, 3, 4, 5, 6].map(i => (
+            {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="browse-card browse-skeleton-card">
                 <div className="browse-skeleton-banner" />
                 <div className="browse-card-body">
@@ -287,29 +310,39 @@ export default function DealsPage() {
               </div>
             ))}
           </div>
-        ) : displayDeals.length === 0 ? (
+
+        ) : sorted.length === 0 ? (
           <div className="browse-empty">
             <div className="browse-empty-icon">🗺️</div>
-            <div className="browse-empty-title">No deals match your search</div>
-            <div className="browse-empty-sub">Try a different keyword, category, or wider radius.</div>
+            <div className="browse-empty-title">No deals found</div>
+            <div className="browse-empty-sub">
+              {userLoc
+                ? `No deals within ${radius} miles. Try a wider radius or different category.`
+                : 'Try a different keyword or category.'}
+            </div>
             {(search || category !== 'all') && (
-              <button className="browse-cat-pill active" style={{ marginTop: 16 }}
-                onClick={() => { setSearch(''); setCategory('all'); }}>
+              <button
+                className="browse-cat-pill active"
+                style={{ marginTop: 20 }}
+                onClick={() => { setSearch(''); setCategory('all'); }}
+              >
                 Clear filters
               </button>
             )}
           </div>
+
         ) : (
           <div className="browse-grid">
-            {displayDeals.map(deal => {
-              const cat       = deal.category || 'restaurant';
-              const gradient  = BANNER_GRADIENT[cat] ?? BANNER_GRADIENT.restaurant;
-              const emoji     = CAT_EMOJI[cat] ?? '🏪';
-              const discount  = fmtDiscount(deal);
-              const schedule  = fmtTime(deal.time_start_hour, deal.time_end_hour);
-              const expiry    = fmtExpiry(deal.expires_at);
-              const distLabel = deal._distanceMi != null
-                ? deal._distanceMi < 0.1 ? 'Here' : `${deal._distanceMi.toFixed(1)} mi`
+            {sorted.map(deal => {
+              const cat      = deal.category || 'restaurant';
+              const gradient = BANNER_GRADIENT[cat] ?? BANNER_GRADIENT.restaurant;
+              const emoji    = CAT_EMOJI[cat] ?? '🏪';
+              const discount = fmtDiscount(deal);
+              const schedule = fmtTime(deal.time_start_hour, deal.time_end_hour);
+              const expiry   = fmtCountdown(deal.expires_at, now);
+              const distMi   = deal._distanceMi;
+              const distLabel = distMi != null
+                ? distMi < 0.1 ? 'Here' : `${distMi.toFixed(1)} mi`
                 : null;
               const redeemUrl = `${APP_URL}/r/${deal.coupon_code}?via=qr`;
 
@@ -320,10 +353,10 @@ export default function DealsPage() {
                   <div className="browse-card-banner" style={{ background: gradient }}>
                     <span className="browse-card-emoji">{emoji}</span>
                     <div className="browse-card-badges">
-                      {distLabel && <span className="browse-dist-badge">{distLabel}</span>}
+                      {distLabel && <span className="browse-dist-badge">📍 {distLabel}</span>}
                       {expiry && (
-                        <span className={`browse-expiry-badge${expiry.urgent ? ' urgent' : ''}`}>
-                          ⏳ {expiry.text}
+                        <span className={`browse-expiry-badge${expiry.urgent ? ' urgent' : ''}${expiry.countdown ? ' countdown' : ''}`}>
+                          {expiry.countdown ? '⏱' : '⏳'} {expiry.text}
                         </span>
                       )}
                     </div>
@@ -342,57 +375,61 @@ export default function DealsPage() {
                       {schedule && <span className="browse-schedule-badge">⏱ {schedule}</span>}
                     </div>
 
-                    {/* Coupon code + copy */}
+                    {/* Coupon code */}
                     <div className="browse-coupon-row">
                       <span className="browse-coupon-code">{deal.coupon_code}</span>
                       <button
                         className={`browse-copy-btn${copiedCode === deal.coupon_code ? ' copied' : ''}`}
                         onClick={() => copyCode(deal.coupon_code)}
                       >
-                        {copiedCode === deal.coupon_code ? '✓ Copied' : 'Copy'}
+                        {copiedCode === deal.coupon_code ? '✓ Copied!' : 'Copy'}
                       </button>
                     </div>
 
                     {deal.description && (
-                      <div className="browse-card-desc">{deal.description}</div>
+                      <p className="browse-card-desc">{deal.description}</p>
                     )}
                   </div>
 
                   {/* Footer: QR + CTA */}
                   <div className="browse-card-foot">
-                    <div
+                    <button
                       className="browse-qr-wrap"
                       onClick={() => setExpandedQR(expandedQR === deal.id ? null : deal.id)}
-                      title="Click to enlarge QR"
+                      aria-label="Enlarge QR code"
+                      title="Tap to enlarge"
                     >
-                      <QRCode
-                        value={redeemUrl}
-                        size={48}
-                        bgColor="#ffffff"
-                        fgColor="#050F1E"
-                        level="M"
-                      />
-                    </div>
+                      <QRCode value={redeemUrl} size={44} bgColor="#fff" fgColor="#050F1E" level="M" />
+                    </button>
                     <div className="browse-foot-right">
                       {deal.redemptions > 0 && (
-                        <span className="browse-redemption-count">{deal.redemptions} redeemed</span>
+                        <span className="browse-redemption-count">🎉 {deal.redemptions.toLocaleString()} redeemed</span>
                       )}
                       <a
                         href={`/r/${deal.coupon_code}`}
                         className="browse-get-btn"
                         target="_blank"
                         rel="noopener noreferrer"
-                      >Get Deal →</a>
+                      >
+                        Get Deal →
+                      </a>
                     </div>
                   </div>
 
-                  {/* Expanded QR overlay */}
+                  {/* QR expanded modal */}
                   {expandedQR === deal.id && (
                     <div className="browse-qr-expanded" onClick={() => setExpandedQR(null)}>
                       <div className="browse-qr-expanded-inner" onClick={e => e.stopPropagation()}>
+                        <div className="browse-qr-expanded-biz">{deal.vendors?.business_name}</div>
                         <div className="browse-qr-expanded-title">Scan to redeem</div>
                         <QRCode value={redeemUrl} size={200} bgColor="#ffffff" fgColor="#050F1E" level="H" />
                         <div className="browse-qr-expanded-code">{deal.coupon_code}</div>
+                        <div className="browse-qr-expanded-deal">{deal.title}</div>
+                        {expiry && (
+                          <div className={`browse-qr-expanded-expiry${expiry.urgent ? ' urgent' : ''}`}>
+                            {expiry.urgent ? '⏱' : '⏳'} {expiry.text}
+                          </div>
+                        )}
                         <button className="browse-qr-close" onClick={() => setExpandedQR(null)}>✕ Close</button>
                       </div>
                     </div>
