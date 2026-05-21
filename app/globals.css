@@ -110,8 +110,8 @@
 .navbar.scrolled .nav-mobile-menu { top: 58px; }
 
 .nav-logo {
-  font-family: var(--font-syne, sans-serif); font-size: 1.5rem; color: var(--white);
-  letter-spacing: -0.5px; text-decoration: none; display: flex; align-items: center; gap: 2px;
+  text-decoration: none; display: flex; align-items: center; flex-shrink: 0;
+  line-height: 0;
 }
 .nav-logo-dot  { color: #14B8A6; }
 .nav-logo-com  { color: #5EEAD4; font-size: 0.95rem; }

@@ -19,7 +19,7 @@ export function Navigation() {
     <nav id="navbar" className={`navbar${isScrolled ? ' scrolled' : ''}`}>
       <div className="nav-left">
         <Link href={APP_ROUTES.HOME} className="nav-logo">
-          <Image src="/pmmy-logo.png" alt="PMMY.com" width={120} height={36} priority />
+          <Image src="/pmmy-logo.png" alt="PMMY Deals" width={160} height={52} priority style={{ objectFit: 'contain' }} />
         </Link>
         <span className="nav-tagline">Post Marketing Materials Your Way</span>
       </div>
