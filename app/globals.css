@@ -1249,7 +1249,7 @@
 .browse-page { min-height: 100vh; background: var(--off); }
 
 /* Hero */
-.browse-hero { background: var(--navy); padding: 88px 24px 44px; position: relative; overflow: hidden; }
+.browse-hero { background: var(--navy); padding: 120px 24px 44px; position: relative; overflow: hidden; }
 .browse-hero::before {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse 70% 100% at 50% 80%, rgba(13,148,136,0.12) 0%, transparent 65%),
