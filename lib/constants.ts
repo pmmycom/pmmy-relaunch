@@ -168,12 +168,23 @@ export const PRICING_TIERS = [
   {
     tier: 'Free',
     price: 0,
-    features: ['1 deal post per month', 'Basic AI coupon', 'Standard listing placement'],
+    features: [
+      '1 active deal at a time',
+      '3 AI coupon generations/mo',
+      'Etsy shop connection',
+      'Basic analytics (7 days)',
+    ],
   },
   {
     tier: 'Basic',
     price: 10,
-    features: ['1 product ad', '3 AI coupons/month', 'Priority placement in feed'],
+    features: [
+      'Unlimited active deals',
+      '10 AI coupon generations/mo',
+      'Etsy + Shopify sync',
+      '30-day analytics',
+      'Priority deal placement',
+    ],
   },
   {
     tier: 'Premium',
@@ -181,11 +192,19 @@ export const PRICING_TIERS = [
     featured: true,
     popular: true,
     features: [
-      'Unlimited deals',
-      'Time-of-day automation',
+      'Unlimited active deals',
+      'Unlimited AI coupons',
+      'All integrations',
+      'Full analytics history',
       'Featured placement',
-      'Full analytics',
-      'Etsy/Shopify sync',
+      'Push notifications',
     ],
   },
 ];
+
+// Plan enforcement limits (used server-side and for UI display)
+export const PLAN_LIMITS = {
+  free:    { activeDeals: 1,        aiCouponsPerMonth: 3,        analyticsDays: 7   },
+  basic:   { activeDeals: Infinity, aiCouponsPerMonth: 10,       analyticsDays: 30  },
+  premium: { activeDeals: Infinity, aiCouponsPerMonth: Infinity, analyticsDays: 9999 },
+} as const;

@@ -54,15 +54,31 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Resolve vendor_id
+  // Resolve vendor + plan
   const { data: vendor } = await serviceSupabase
     .from('vendors')
-    .select('id, business_name')
+    .select('id, business_name, subscription_tier')
     .eq('user_id', session.user.id)
     .single();
 
   if (!vendor) {
     return NextResponse.json({ error: 'Vendor not found' }, { status: 404 });
+  }
+
+  // Enforce active deal limit for Free plan
+  const plan = (vendor.subscription_tier ?? 'free') as 'free' | 'basic' | 'premium';
+  if (plan === 'free') {
+    const { count } = await serviceSupabase
+      .from('deals')
+      .select('id', { count: 'exact', head: true })
+      .eq('vendor_id', vendor.id)
+      .eq('is_active', true);
+    if ((count ?? 0) >= 1) {
+      return NextResponse.json(
+        { error: 'Free plan allows 1 active deal. Deactivate your current deal or upgrade to Basic.' },
+        { status: 403 },
+      );
+    }
   }
 
   let body: DealPayload;

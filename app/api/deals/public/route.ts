@@ -6,6 +6,8 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
 );
 
+const TIER_ORDER: Record<string, number> = { premium: 0, basic: 1, free: 2 };
+
 // Shape returned by the PostGIS RPC function
 interface RpcRow {
   id: string; title: string; description: string | null;
@@ -16,6 +18,7 @@ interface RpcRow {
   vendor_business_name: string | null; vendor_location_lat: number | null;
   vendor_location_lng: number | null; vendor_zip_code: string | null;
   vendor_website: string | null; vendor_etsy_shop_id: string | null;
+  vendor_subscription_tier: string | null;
   distance_mi: number | null;
 }
 
@@ -59,12 +62,13 @@ export async function GET(request: NextRequest) {
       created_at:    row.created_at,
       _distanceMi:   row.distance_mi,
       vendors: row.vendor_business_name ? {
-        business_name: row.vendor_business_name,
-        location_lat:  row.vendor_location_lat,
-        location_lng:  row.vendor_location_lng,
-        zip_code:      row.vendor_zip_code,
-        website:       row.vendor_website,
-        etsy_shop_id:  row.vendor_etsy_shop_id,
+        business_name:     row.vendor_business_name,
+        location_lat:      row.vendor_location_lat,
+        location_lng:      row.vendor_location_lng,
+        zip_code:          row.vendor_zip_code,
+        website:           row.vendor_website,
+        etsy_shop_id:      row.vendor_etsy_shop_id,
+        subscription_tier: row.vendor_subscription_tier,
       } : null,
     }));
 
@@ -80,7 +84,7 @@ export async function GET(request: NextRequest) {
       id, title, description, discount_type, discount_value, coupon_code,
       category, time_start_hour, time_end_hour, expires_at, views, redemptions,
       coupon_style, destination_url, created_at,
-      vendors (business_name, location_lat, location_lng, zip_code, website, etsy_shop_id)
+      vendors (business_name, location_lat, location_lng, zip_code, website, etsy_shop_id, subscription_tier)
     `)
     .eq('is_active', true)
     .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
@@ -100,7 +104,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ deals: data ?? [] }, {
+  // Sort: Premium → Basic → Free, then newest within each tier
+  const sorted = (data ?? []).sort((a, b) => {
+    const ta = TIER_ORDER[(a.vendors as { subscription_tier?: string } | null)?.subscription_tier ?? 'free'] ?? 2;
+    const tb = TIER_ORDER[(b.vendors as { subscription_tier?: string } | null)?.subscription_tier ?? 'free'] ?? 2;
+    return ta !== tb ? ta - tb : new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  });
+
+  return NextResponse.json({ deals: sorted }, {
     headers: { 'Cache-Control': 'no-store' },
   });
 }

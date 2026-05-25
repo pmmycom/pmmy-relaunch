@@ -164,18 +164,13 @@ function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl, activ
           })}
 
           <div className="dash-nav-label">Integrations</div>
-          {(() => {
-            const isLocked = locked('basic');
-            return (
-              <div
-                className={`dash-nav-item${active === 'integrations' ? ' active' : ''}${isLocked ? ' locked' : ''}`}
-                onClick={() => isLocked ? null : nav('integrations')}
-              >
-                <span className="dash-nav-icon">🔗</span> Integrations
-                {isLocked ? <span className="dash-nav-lock">🔒</span> : connectedIntegrations > 0 ? <span className="dash-nav-badge">{connectedIntegrations}</span> : null}
-              </div>
-            );
-          })()}
+          <div
+            className={`dash-nav-item${active === 'integrations' ? ' active' : ''}`}
+            onClick={() => nav('integrations')}
+          >
+            <span className="dash-nav-icon">🔗</span> Integrations
+            {connectedIntegrations > 0 && <span className="dash-nav-badge">{connectedIntegrations}</span>}
+          </div>
 
           <div className="dash-nav-label">Account</div>
           {([
@@ -1362,17 +1357,23 @@ function Integrations({ plan, etsyConnected }: { plan: Plan; etsyConnected: bool
         )}
       </div>
 
-      {/* Shopify */}
-      <div className="dash-int-card">
+      {/* Shopify — Basic+ */}
+      <div className={`dash-int-card${plan === 'free' ? ' dash-int-card-locked' : ''}`}>
         <div className="dash-int-header">
           <div className="dash-int-logo dash-int-logo-shopify">🛒</div>
           <div>
-            <div className="dash-int-title">Shopify</div>
+            <div className="dash-int-title">Shopify {plan === 'free' && <span className="dash-int-plan-badge">Basic+</span>}</div>
             <div className="dash-int-disconnected">○ Not Connected</div>
           </div>
         </div>
         <div className="dash-int-details">Connect your Shopify store to auto-generate clearance coupons when inventory drops below your threshold.</div>
-        <button className="dash-int-btn dash-int-btn-connect" disabled>🔗 Coming Soon</button>
+        {plan === 'free' ? (
+          <button className="dash-int-btn dash-int-btn-upgrade" onClick={() => window.location.href = '/vendors/dashboard?page=billing'}>
+            🔒 Upgrade to Basic
+          </button>
+        ) : (
+          <button className="dash-int-btn dash-int-btn-connect" disabled>🔗 Coming Soon</button>
+        )}
       </div>
 
       {/* Stripe Billing */}
@@ -1399,17 +1400,25 @@ function Integrations({ plan, etsyConnected }: { plan: Plan; etsyConnected: bool
         )}
       </div>
 
-      {/* Push Notifications */}
-      <div className="dash-int-card">
+      {/* Push Notifications — Premium only */}
+      <div className={`dash-int-card${plan !== 'premium' ? ' dash-int-card-locked' : ''}`}>
         <div className="dash-int-header">
           <div className="dash-int-logo dash-int-logo-push">🔔</div>
           <div>
-            <div className="dash-int-title">Push Notifications</div>
-            <div className="dash-int-connected">● Active</div>
+            <div className="dash-int-title">Push Notifications {plan !== 'premium' && <span className="dash-int-plan-badge dash-int-plan-badge-premium">Premium</span>}</div>
+            <div className={plan === 'premium' ? 'dash-int-connected' : 'dash-int-disconnected'}>
+              {plan === 'premium' ? '● Available' : '○ Locked'}
+            </div>
           </div>
         </div>
         <div className="dash-int-details">When a time-of-day deal activates, PMMY sends a push notification to nearby users in your area.</div>
-        <button className="dash-int-btn dash-int-btn-manage" disabled>⚙️ Coming Soon</button>
+        {plan !== 'premium' ? (
+          <button className="dash-int-btn dash-int-btn-upgrade" onClick={() => window.location.href = '/vendors/dashboard?page=billing'}>
+            🔒 Upgrade to Premium
+          </button>
+        ) : (
+          <button className="dash-int-btn dash-int-btn-manage" disabled>⚙️ Coming Soon</button>
+        )}
       </div>
     </div>
   );
@@ -1419,7 +1428,7 @@ function Integrations({ plan, etsyConnected }: { plan: Plan; etsyConnected: bool
 interface InvoiceRow { id: string; date: string; description: string; amount: string; status: string | null; pdf: string | null; hosted_url: string | null; }
 interface PaymentMethod { brand: string; last4: string; }
 
-function Billing({ plan }: { plan: Plan }) {
+function Billing({ plan, aiCouponCount, activeDealCount }: { plan: Plan; aiCouponCount: number; activeDealCount: number }) {
   const [checkoutLoading, setCheckoutLoading] = useState<Plan | null>(null);
   const [portalLoading,   setPortalLoading]   = useState(false);
   const [invoices,        setInvoices]        = useState<InvoiceRow[]>([]);
@@ -1480,9 +1489,9 @@ function Billing({ plan }: { plan: Plan }) {
   };
 
   const tiers: { name: string; id: Plan; price: string; mo: string; features: string[] }[] = [
-    { name:'Free',    id:'free',    price:'$0',  mo:'/mo', features:['1 deal post/month','Basic AI coupon','Standard placement'] },
-    { name:'Basic',   id:'basic',   price:'$10', mo:'/mo', features:['Up to 5 deals/month','3 AI coupons/month','Priority placement','Basic analytics'] },
-    { name:'Premium', id:'premium', price:'$20', mo:'/mo', features:['Unlimited deals','Time-of-day automation','Featured placement','Full analytics','Etsy/Shopify sync'] },
+    { name:'Free',    id:'free',    price:'$0',  mo:'/mo', features:['1 active deal at a time','3 AI coupon generations/mo','Etsy shop connection','Basic analytics (7 days)'] },
+    { name:'Basic',   id:'basic',   price:'$10', mo:'/mo', features:['Unlimited active deals','10 AI coupon generations/mo','Etsy + Shopify sync','30-day analytics','Priority deal placement'] },
+    { name:'Premium', id:'premium', price:'$20', mo:'/mo', features:['Unlimited active deals','Unlimited AI coupons','All integrations','Full analytics history','Featured placement','Push notifications'] },
   ];
 
   const PLAN_ORDER: Plan[] = ['free', 'basic', 'premium'];
@@ -1491,9 +1500,49 @@ function Billing({ plan }: { plan: Plan }) {
     ? `${paymentMethod.brand.charAt(0).toUpperCase() + paymentMethod.brand.slice(1)} ···· ${paymentMethod.last4}`
     : null;
 
+  const couponLimit = plan === 'premium' ? Infinity : plan === 'basic' ? 10 : 3;
+  const dealLimit   = plan === 'free' ? 1 : Infinity;
+  const couponPct   = couponLimit === Infinity ? 0 : Math.min(100, Math.round((aiCouponCount / couponLimit) * 100));
+  const dealPct     = dealLimit   === Infinity ? 0 : Math.min(100, Math.round((activeDealCount / dealLimit) * 100));
+
   return (
     <>
       {toast && <div className="dash-toast">{toast}</div>}
+
+      {/* Plan usage meters */}
+      <div className="dash-usage-card">
+        <div className="dash-usage-title">This Month&apos;s Usage</div>
+        <div className="dash-usage-rows">
+          <div className="dash-usage-row">
+            <div className="dash-usage-label">
+              <span>AI Coupon Generations</span>
+              <span className="dash-usage-count">
+                {aiCouponCount} / {couponLimit === Infinity ? '∞' : couponLimit}
+              </span>
+            </div>
+            <div className="dash-usage-bar-track">
+              <div
+                className={`dash-usage-bar-fill${couponPct >= 90 ? ' dash-usage-bar-warn' : ''}`}
+                style={{ width: couponLimit === Infinity ? '0%' : `${couponPct}%` }}
+              />
+            </div>
+          </div>
+          <div className="dash-usage-row">
+            <div className="dash-usage-label">
+              <span>Active Deals</span>
+              <span className="dash-usage-count">
+                {activeDealCount} / {dealLimit === Infinity ? '∞' : dealLimit}
+              </span>
+            </div>
+            <div className="dash-usage-bar-track">
+              <div
+                className={`dash-usage-bar-fill${dealPct >= 100 ? ' dash-usage-bar-warn' : ''}`}
+                style={{ width: dealLimit === Infinity ? '0%' : `${dealPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
 
       <div className="dash-tier-grid">
         {tiers.map(t => {
@@ -1850,7 +1899,8 @@ export default function DashboardPage() {
   const [vendorLogoUrl, setVendorLogoUrl]         = useState<string | null>(null);
   const [connectedIntegrations, setConnectedIntegrations] = useState(0);
   const [vendorCategory, setVendorCategory] = useState('restaurant');
-  const [etsyConnected, setEtsyConnected] = useState(false);
+  const [etsyConnected, setEtsyConnected]     = useState(false);
+  const [aiCouponCount, setAiCouponCount]     = useState(0);
   // Tracks whether we arrived from a successful Stripe checkout — read once at mount,
   // stored in a ref so it remains true even after we clear the URL params.
   const billingSuccessPlan = useRef<Plan | null>(
@@ -1918,7 +1968,7 @@ export default function DashboardPage() {
       if (!session) { setLiveData(p => ({ ...p, loading: false })); return; }
 
       const { data: vendor } = await supabase
-        .from('vendors').select('id, subscription_tier, business_name, logo_url, category, etsy_shop_id, shopify_domain, stripe_customer_id').eq('user_id', session.user.id).maybeSingle();
+        .from('vendors').select('id, subscription_tier, business_name, logo_url, category, etsy_shop_id, shopify_domain, stripe_customer_id, ai_coupon_count_this_month').eq('user_id', session.user.id).maybeSingle();
 
       if (!vendor) { setLiveData(p => ({ ...p, loading: false })); return; }
       setVendorId(vendor.id);
@@ -1926,6 +1976,7 @@ export default function DashboardPage() {
       if (vendor.logo_url)      setVendorLogoUrl(vendor.logo_url);
       if (vendor.category)      setVendorCategory(vendor.category);
       setEtsyConnected(!!vendor.etsy_shop_id);
+      setAiCouponCount(vendor.ai_coupon_count_this_month ?? 0);
       setConnectedIntegrations(
         [vendor.etsy_shop_id, vendor.shopify_domain, vendor.stripe_customer_id].filter(Boolean).length
       );
@@ -2049,7 +2100,7 @@ export default function DashboardPage() {
           {activePage === 'new-deal'     && <CreateDeal key={editingDeal?.id ?? 'new'} go={go} initBizName={businessName} initCategory={vendorCategory} editingDeal={editingDeal} />}
           {activePage === 'analytics'    && <Analytics />}
           {activePage === 'integrations' && <Integrations plan={plan} etsyConnected={etsyConnected} />}
-          {activePage === 'billing'      && <Billing plan={plan} />}
+          {activePage === 'billing'      && <Billing plan={plan} aiCouponCount={aiCouponCount} activeDealCount={liveData.deals.filter(d => d.is_active).length} />}
           {activePage === 'profile'      && <Profile vendorId={vendorId} plan={plan} />}
         </div>
       </div>
