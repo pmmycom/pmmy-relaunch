@@ -25,9 +25,9 @@ export function Navigation() {
       </div>
 
       <div className="nav-links-desktop">
-        <a href="#deals"   className="nav-link">Browse Deals</a>
-        <a href="#how"     className="nav-link">How It Works</a>
-        <a href="#vendors" className="nav-link">For Businesses</a>
+        <a href="/#deals"   className="nav-link">Browse Deals</a>
+        <a href="/#how"     className="nav-link">How It Works</a>
+        <a href="/#vendors" className="nav-link">For Businesses</a>
         <Link href={APP_ROUTES.SIGNUP} className="nav-cta">Get Started Free</Link>
       </div>
 
@@ -43,9 +43,9 @@ export function Navigation() {
 
       {isMenuOpen && (
         <div className="nav-mobile-menu">
-          <a href="#deals"   className="nav-link" onClick={() => setIsMenuOpen(false)}>Browse Deals</a>
-          <a href="#how"     className="nav-link" onClick={() => setIsMenuOpen(false)}>How It Works</a>
-          <a href="#vendors" className="nav-link" onClick={() => setIsMenuOpen(false)}>For Businesses</a>
+          <a href="/#deals"   className="nav-link" onClick={() => setIsMenuOpen(false)}>Browse Deals</a>
+          <a href="/#how"     className="nav-link" onClick={() => setIsMenuOpen(false)}>How It Works</a>
+          <a href="/#vendors" className="nav-link" onClick={() => setIsMenuOpen(false)}>For Businesses</a>
           <Link href={APP_ROUTES.SIGNUP} className="btn-primary btn-primary--center">Get Started Free</Link>
         </div>
       )}

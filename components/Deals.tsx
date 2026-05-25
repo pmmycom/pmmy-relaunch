@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import QRCode from 'react-qr-code';
 import { createBrowserClient } from '@supabase/ssr';
 
 // ─── Types ────────────────────────────────────────────────────────
@@ -77,11 +78,14 @@ function isNewDeal(created_at: string): boolean {
   return Date.now() - new Date(created_at).getTime() < 60 * 60 * 1000; // last 1 hour
 }
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://pmmy.com';
+
 // ─── Main component ───────────────────────────────────────────────
 export function Deals() {
   const [deals, setDeals] = useState<PublicDeal[]>([]);
   const [loading, setLoading] = useState(true);
   const [userLoc, setUserLoc] = useState<UserLocation | null>(null);
+  const [expandedQR, setExpandedQR] = useState<string | null>(null);
 
   // ── Fetch deals ─────────────────────────────────────────────────
   const fetchDeals = useCallback(async () => {
@@ -199,6 +203,8 @@ export function Deals() {
               ? deal._distanceMi < 0.1 ? 'Here' : `${deal._distanceMi.toFixed(1)} mi`
               : null;
 
+            const redeemUrl = `${APP_URL}/r/${deal.coupon_code}?via=qr`;
+
             return (
               <div key={deal.id} className={`deal-card${deal._isNew ? ' deals-card-new' : ''}`}>
                 {/* Banner */}
@@ -224,19 +230,35 @@ export function Deals() {
 
                 {/* Footer */}
                 <div className="deal-foot">
+                  <button
+                    className="deal-qr-btn"
+                    onClick={() => setExpandedQR(expandedQR === deal.id ? null : deal.id)}
+                    aria-label="Show QR code"
+                    title="Tap to show QR code"
+                  >
+                    <QRCode value={redeemUrl} size={36} bgColor="#fff" fgColor="#050F1E" level="M" />
+                  </button>
                   <span className="deal-meta">
                     {deal.redemptions > 0 ? `${deal.redemptions} redeemed` : ''}
                     {deal.expires_at
                       ? ` · Exp ${new Date(deal.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
                       : ''}
                   </span>
-                  <a
-                    href={`/r/${deal.coupon_code}`}
-                    className="deal-btn"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >Get Deal</a>
                 </div>
+
+                {/* QR expanded modal */}
+                {expandedQR === deal.id && (
+                  <div className="deal-qr-overlay" onClick={() => setExpandedQR(null)}>
+                    <div className="deal-qr-modal" onClick={e => e.stopPropagation()}>
+                      <div className="deal-qr-modal-biz">{deal.vendors?.business_name ?? 'Local Business'}</div>
+                      <div className="deal-qr-modal-label">Scan to redeem</div>
+                      <QRCode value={redeemUrl} size={180} bgColor="#ffffff" fgColor="#050F1E" level="H" />
+                      <div className="deal-qr-modal-code">{deal.coupon_code}</div>
+                      <div className="deal-qr-modal-title">{deal.title}</div>
+                      <button className="deal-qr-modal-close" onClick={() => setExpandedQR(null)}>✕ Close</button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}

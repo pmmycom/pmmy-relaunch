@@ -393,7 +393,7 @@ export default function DealsPage() {
                     )}
                   </div>
 
-                  {/* Footer: QR + CTA */}
+                  {/* Footer: QR + redemption count */}
                   <div className="browse-card-foot">
                     <button
                       className="browse-qr-wrap"
@@ -403,19 +403,9 @@ export default function DealsPage() {
                     >
                       <QRCode value={redeemUrl} size={44} bgColor="#fff" fgColor="#050F1E" level="M" />
                     </button>
-                    <div className="browse-foot-right">
-                      {deal.redemptions > 0 && (
-                        <span className="browse-redemption-count">🎉 {deal.redemptions.toLocaleString()} redeemed</span>
-                      )}
-                      <a
-                        href={`/r/${deal.coupon_code}`}
-                        className="browse-get-btn"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Get Deal →
-                      </a>
-                    </div>
+                    {deal.redemptions > 0 && (
+                      <span className="browse-redemption-count">🎉 {deal.redemptions.toLocaleString()} redeemed</span>
+                    )}
                   </div>
 
                   {/* QR expanded modal */}

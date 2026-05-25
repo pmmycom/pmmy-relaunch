@@ -56,12 +56,23 @@ export async function GET(
   })();
 
   // ── Resolve redirect destination ──────────────────────────────────
-  // Priority: deal.destination_url → vendor website → pmmy deal page
+  // Priority: deal.destination_url → vendor website → etsy shop → /deals
   const vendor  = deal.vendors as { website?: string; etsy_shop_id?: string; etsy_shop_name?: string } | null;
-  const dest    = deal.destination_url
+
+  const ensureProtocol = (url: string) =>
+    /^https?:\/\//i.test(url) ? url : `https://${url}`;
+
+  const rawDest = deal.destination_url
     || vendor?.website
     || (vendor?.etsy_shop_id ? `https://www.etsy.com/shop/${vendor.etsy_shop_name || vendor.etsy_shop_id}` : null)
-    || `${BASE_URL}/deal/${code}`;
+    || null;
 
-  return NextResponse.redirect(new URL(dest));
+  let dest: URL;
+  try {
+    dest = new URL(rawDest ? ensureProtocol(rawDest) : `${BASE_URL}/deals`);
+  } catch {
+    dest = new URL(`${BASE_URL}/deals`);
+  }
+
+  return NextResponse.redirect(dest);
 }
