@@ -7,7 +7,9 @@ ALTER TABLE vendors
   ADD COLUMN IF NOT EXISTS ai_coupon_reset_at         DATE    NOT NULL DEFAULT CURRENT_DATE;
 
 -- ── Update PostGIS nearby deals RPC to include subscription_tier ───
--- (Required so the feed can apply Premium→Basic→Free ordering)
+-- Must drop first because the return type changed (added vendor_subscription_tier)
+DROP FUNCTION IF EXISTS get_nearby_deals(float8, float8, float8, text, text);
+
 CREATE OR REPLACE FUNCTION get_nearby_deals(
   lat           float8,
   lng           float8,
