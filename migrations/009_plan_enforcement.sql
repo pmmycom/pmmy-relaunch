@@ -1,3 +1,6 @@
+-- Enable PostGIS (idempotent — safe to run even if already enabled)
+CREATE EXTENSION IF NOT EXISTS postgis;
+
 -- ── Plan enforcement: usage tracking columns ───────────────────────
 ALTER TABLE vendors
   ADD COLUMN IF NOT EXISTS ai_coupon_count_this_month INTEGER NOT NULL DEFAULT 0,
