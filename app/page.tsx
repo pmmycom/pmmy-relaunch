@@ -1,4 +1,5 @@
 import { Navigation } from '@/components/Navigation';
+import { VisitTracker } from '@/components/VisitTracker';
 import { Hero } from '@/components/Hero';
 import { TrustBar } from '@/components/TrustBar';
 import { Categories } from '@/components/Categories';
@@ -13,6 +14,7 @@ export default function Home() {
   return (
     <main className="w-full">
       <ScrollReveal />
+      <VisitTracker page="home" />
       <Navigation />
       <Hero />
       <TrustBar />

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import QRCode from 'react-qr-code';
 import { Navigation } from '@/components/Navigation';
+import { VisitTracker } from '@/components/VisitTracker';
 
 // ─── Types ────────────────────────────────────────────────────────
 interface VendorInfo {
@@ -200,6 +201,7 @@ export default function DealsPage() {
   // ── Render ──────────────────────────────────────────────────────
   return (
     <main className="browse-page">
+      <VisitTracker page="deals" />
       <Navigation />
 
       {/* ── Hero ───────────────────────────────────────────────── */}

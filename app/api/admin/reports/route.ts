@@ -46,6 +46,8 @@ export async function GET(request: NextRequest) {
   const from  = dateFrom(range);
   const now   = new Date();
 
+  const liveWindow = new Date(now.getTime() - 30 * 60 * 1000); // 30 min ago
+
   // ── Parallel queries ──────────────────────────────────────────
   const [
     { data: vendors },
@@ -54,6 +56,8 @@ export async function GET(request: NextRequest) {
     { data: recentDeals },
     { data: recentVendors },
     { data: recentRedemptions },
+    { data: siteVisits },
+    { data: liveVisitRows },
   ] = await Promise.all([
     supabase.from('vendors').select('id, subscription_tier, is_active, created_at, business_name, category, location_lat, location_lng'),
     supabase.from('deals').select('id, title, category, views, redemptions, is_active, created_at, vendor_id, coupon_code, expires_at, vendors(business_name)'),
@@ -61,11 +65,17 @@ export async function GET(request: NextRequest) {
     supabase.from('deals').select('id, title, created_at, vendor_id, category, vendors(business_name)').order('created_at', { ascending: false }).limit(50),
     supabase.from('vendors').select('id, business_name, created_at, subscription_tier').order('created_at', { ascending: false }).limit(30),
     supabase.from('coupon_redemptions').select('id, deal_id, method, redeemed_at, deals(title, vendors(business_name))').order('redeemed_at', { ascending: false }).limit(30),
+    supabase.from('site_visits').select('session_id, visited_at').gte('visited_at', from.toISOString()),
+    supabase.from('site_visits').select('session_id').gte('visited_at', liveWindow.toISOString()),
   ]);
 
-  const allVendors    = vendors ?? [];
-  const allDeals      = deals ?? [];
+  const allVendors     = vendors ?? [];
+  const allDeals       = deals ?? [];
   const allRedemptions = redemptions ?? [];
+  const allVisits      = siteVisits ?? [];
+
+  // Live visitors = distinct sessions active in last 30 min
+  const liveVisitors = new Set((liveVisitRows ?? []).map(r => r.session_id).filter(Boolean)).size;
 
   // ── Overview KPIs ─────────────────────────────────────────────
   const activeVendors = allVendors.filter(v => v.is_active).length;
@@ -169,6 +179,16 @@ export async function GET(request: NextRequest) {
     if (key in vendorSignupsByDay) vendorSignupsByDay[key]++;
   });
 
+  // ── Site visits by day ────────────────────────────────────────
+  const visitsByDay: Record<string, number> = {};
+  labels.forEach(l => { visitsByDay[l] = 0; });
+  allVisits.forEach(v => {
+    const d = new Date(v.visited_at);
+    const key = `${d.getMonth() + 1}/${d.getDate()}`;
+    if (key in visitsByDay) visitsByDay[key]++;
+  });
+  const totalVisits = allVisits.length;
+
   return NextResponse.json({
     range,
     generatedAt: now.toISOString(),
@@ -179,11 +199,14 @@ export async function GET(request: NextRequest) {
       totalRedemptions,
       mrr,
       tierCounts,
+      liveVisitors,
+      totalVisits,
     },
     traffic: {
       labels,
       redemptionsByDay: labels.map(l => redemptionsByDay[l] ?? 0),
       vendorSignupsByDay: labels.map(l => vendorSignupsByDay[l] ?? 0),
+      visitsByDay: labels.map(l => visitsByDay[l] ?? 0),
     },
     revenue: {
       mrr,

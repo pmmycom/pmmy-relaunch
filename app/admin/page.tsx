@@ -11,8 +11,9 @@ interface ReportData {
     activeVendors: number; activeDeals: number;
     totalViews: number; totalRedemptions: number;
     mrr: number; tierCounts: { free: number; basic: number; premium: number };
+    liveVisitors: number; totalVisits: number;
   };
-  traffic: { labels: string[]; redemptionsByDay: number[]; vendorSignupsByDay: number[] };
+  traffic: { labels: string[]; redemptionsByDay: number[]; vendorSignupsByDay: number[]; visitsByDay: number[] };
   revenue: {
     mrr: number; tierCounts: { free: number; basic: number; premium: number };
     tierBreakdown: { tier: string; count: number; revenue: number }[];
@@ -393,7 +394,7 @@ export default function AdminDashboard() {
       if (ovDonut2.current) drawDonut(ovDonut2.current, [d.revenue.tierCounts.free || 1, d.revenue.tierCounts.basic || 0, d.revenue.tierCounts.premium || 0], ['#4A6A8A', '#00D4B8', '#FFB800']);
     }
     if (section === 'traffic') {
-      if (trLine.current) drawLineChart(trLine.current, [{ data: rdD, color: '#00D4B8' }, { data: vnD, color: '#3B82F6' }, { data: vnD.map(v => Math.floor(v * 0.6)), color: '#FFB800' }], lbl, 180);
+      if (trLine.current) drawLineChart(trLine.current, [{ data: rdD, color: '#00D4B8' }, { data: d.traffic.visitsByDay, color: '#3B82F6' }, { data: vnD, color: '#FFB800' }], lbl, 180);
       if (trHeat.current) drawHeatmap(trHeat.current, d.redemptions.byHour);
     }
     if (section === 'revenue') {
@@ -475,10 +476,10 @@ export default function AdminDashboard() {
           <div style={{ margin: 14, padding: '11px 13px', background: 'rgba(34,197,94,0.07)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: 9 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
               <div className="live-dot" />
-              <span style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.62rem', fontWeight: 500, color: '#22C55E' }}>Live Vendors</span>
+              <span style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.62rem', fontWeight: 500, color: '#22C55E' }}>Live Visitors</span>
             </div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#fff', letterSpacing: '-0.5px', lineHeight: 1 }}>{d ? fmt(d.vendors.active) : '—'}</div>
-            <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.6rem', color: '#4A6A8A', marginTop: 2 }}>active on platform</div>
+            <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#fff', letterSpacing: '-0.5px', lineHeight: 1 }}>{d ? fmt(d.overview.liveVisitors) : '—'}</div>
+            <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.6rem', color: '#4A6A8A', marginTop: 2 }}>active in last 30 min</div>
           </div>
 
           {/* User row */}
@@ -621,14 +622,14 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="kpi-row-4">
-                      <KPICard label="Total Redemptions" value={fmt(d.redemptions.total)}                                            accent="teal"  change={rdTrend} />
-                      <KPICard label="Unique Vendors"    value={fmt(d.vendors.active)}                                               accent="blue"  change={vnTrend} />
-                      <KPICard label="QR Redemptions"    value={fmt(d.redemptions.byMethod.qr)}                                     accent="amber" />
-                      <KPICard label="Avg Session"       value={`${d.deals.totalActive} deals`}                                     accent="green" />
+                      <KPICard label="Total Page Visits"  value={fmt(d.overview.totalVisits)}                                       accent="blue"  />
+                      <KPICard label="Live Visitors"      value={fmt(d.overview.liveVisitors)}                                      accent="green" />
+                      <KPICard label="Total Redemptions"  value={fmt(d.redemptions.total)}                                          accent="teal"  change={rdTrend} />
+                      <KPICard label="QR Redemptions"     value={fmt(d.redemptions.byMethod.qr)}                                    accent="amber" />
                     </div>
 
                     <div className="cr-1">
-                      <ChartCard title="Daily Redemptions vs Vendor Sign-Ups" sub={`${range} trend`} right={<Legend items={[{ color: '#00D4B8', label: 'Total Redemptions' }, { color: '#3B82F6', label: 'Unique Vendors' }, { color: '#FFB800', label: 'New Sign-Ups' }]} />}>
+                      <ChartCard title="Site Visits vs Redemptions vs Vendor Sign-Ups" sub={`${range} trend`} right={<Legend items={[{ color: '#00D4B8', label: 'Redemptions' }, { color: '#3B82F6', label: 'Page Visits' }, { color: '#FFB800', label: 'New Sign-Ups' }]} />}>
                         <canvas ref={trLine} style={{ width: '100%', height: 180, display: 'block' }} />
                       </ChartCard>
                     </div>
