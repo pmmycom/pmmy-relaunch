@@ -1061,6 +1061,8 @@
 .dash-int-btn-manage:hover { background:var(--border); color:var(--text); }
 .dash-int-btn-upgrade { background:#FFF7ED; color:#B45309; border:1px solid #FCD34D; }
 .dash-int-btn-upgrade:hover { background:#FEF3C7; }
+.dash-int-input { width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:8px; font-size:0.78rem; font-family:var(--font-dm-mono, monospace); background:var(--off); color:var(--text); outline:none; box-sizing:border-box; }
+.dash-int-input:focus { border-color:var(--teal); }
 .dash-int-card-locked { opacity:0.75; }
 .dash-int-plan-badge { display:inline-block; background:rgba(13,148,136,0.1); color:var(--teal); font-size:0.6rem; font-weight:700; padding:1px 7px; border-radius:99px; margin-left:6px; vertical-align:middle; text-transform:uppercase; letter-spacing:0.5px; }
 .dash-int-plan-badge-premium { background:rgba(245,158,11,0.12); color:#B45309; }

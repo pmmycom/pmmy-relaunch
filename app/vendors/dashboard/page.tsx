@@ -1308,10 +1308,16 @@ function Analytics() {
 }
 
 // ─── Integrations ───────────────────────────────────────────────
-function Integrations({ plan, etsyConnected }: { plan: Plan; etsyConnected: boolean }) {
+function Integrations({ plan, etsyConnected, shopifyConnected, shopifyShopName }: {
+  plan: Plan; etsyConnected: boolean; shopifyConnected: boolean; shopifyShopName: string;
+}) {
   const [portalLoading,    setPortalLoading]    = useState(false);
   const [etsySyncLoading,  setEtsySyncLoading]  = useState(false);
   const [etsySynced,       setEtsySynced]       = useState(false);
+  const [shopifyInput,     setShopifyInput]     = useState('');
+  const [shopifySyncLoad,  setShopifySyncLoad]  = useState(false);
+  const [shopifySynced,    setShopifySynced]    = useState(false);
+  const [shopifyError,     setShopifyError]     = useState('');
 
   const openPortal = async () => {
     setPortalLoading(true);
@@ -1328,6 +1334,21 @@ function Integrations({ plan, etsyConnected }: { plan: Plan; etsyConnected: bool
       const res = await fetch('/api/etsy/sync', { method: 'POST' });
       if (res.ok) setEtsySynced(true);
     } finally { setEtsySyncLoading(false); }
+  };
+
+  const connectShopify = () => {
+    const domain = shopifyInput.trim();
+    if (!domain) { setShopifyError('Enter your Shopify store URL'); return; }
+    setShopifyError('');
+    window.location.href = `/api/shopify/connect?shop=${encodeURIComponent(domain)}`;
+  };
+
+  const syncShopify = async () => {
+    setShopifySyncLoad(true);
+    try {
+      const res = await fetch('/api/shopify/sync', { method: 'POST' });
+      if (res.ok) setShopifySynced(true);
+    } finally { setShopifySyncLoad(false); }
   };
 
   const planLabel = plan === 'premium' ? 'Premium ($20/mo)' : plan === 'basic' ? 'Basic ($10/mo)' : 'Free';
@@ -1363,16 +1384,35 @@ function Integrations({ plan, etsyConnected }: { plan: Plan; etsyConnected: bool
           <div className="dash-int-logo dash-int-logo-shopify">🛒</div>
           <div>
             <div className="dash-int-title">Shopify {plan === 'free' && <span className="dash-int-plan-badge">Basic+</span>}</div>
-            <div className="dash-int-disconnected">○ Not Connected</div>
+            <div className={shopifyConnected ? 'dash-int-connected' : 'dash-int-disconnected'}>
+              {shopifyConnected ? `● ${shopifyShopName || 'Connected'}` : '○ Not Connected'}
+            </div>
           </div>
         </div>
-        <div className="dash-int-details">Connect your Shopify store to auto-generate clearance coupons when inventory drops below your threshold.</div>
+        <div className="dash-int-details">Connect your Shopify store to pull product listings and active discount codes into PMMY.</div>
         {plan === 'free' ? (
           <button className="dash-int-btn dash-int-btn-upgrade" onClick={() => window.location.href = '/vendors/dashboard?page=billing'}>
             🔒 Upgrade to Basic
           </button>
+        ) : shopifyConnected ? (
+          <button className="dash-int-btn dash-int-btn-manage" onClick={syncShopify} disabled={shopifySyncLoad}>
+            {shopifySyncLoad ? 'Syncing…' : shopifySynced ? '✓ Synced' : '🔄 Sync Products & Discounts'}
+          </button>
         ) : (
-          <button className="dash-int-btn dash-int-btn-connect" disabled>🔗 Coming Soon</button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <input
+              className="dash-int-input"
+              type="text"
+              placeholder="your-store.myshopify.com"
+              value={shopifyInput}
+              onChange={e => { setShopifyInput(e.target.value); setShopifyError(''); }}
+              onKeyDown={e => e.key === 'Enter' && connectShopify()}
+            />
+            {shopifyError && <div style={{ fontSize: '0.72rem', color: '#EF4444' }}>{shopifyError}</div>}
+            <button className="dash-int-btn dash-int-btn-connect" onClick={connectShopify}>
+              🔗 Connect Shopify
+            </button>
+          </div>
         )}
       </div>
 
@@ -1899,8 +1939,10 @@ export default function DashboardPage() {
   const [vendorLogoUrl, setVendorLogoUrl]         = useState<string | null>(null);
   const [connectedIntegrations, setConnectedIntegrations] = useState(0);
   const [vendorCategory, setVendorCategory] = useState('restaurant');
-  const [etsyConnected, setEtsyConnected]     = useState(false);
-  const [aiCouponCount, setAiCouponCount]     = useState(0);
+  const [etsyConnected,    setEtsyConnected]    = useState(false);
+  const [shopifyConnected, setShopifyConnected] = useState(false);
+  const [shopifyShopName,  setShopifyShopName]  = useState('');
+  const [aiCouponCount,    setAiCouponCount]    = useState(0);
   // Tracks whether we arrived from a successful Stripe checkout — read once at mount,
   // stored in a ref so it remains true even after we clear the URL params.
   const billingSuccessPlan = useRef<Plan | null>(
@@ -1968,7 +2010,7 @@ export default function DashboardPage() {
       if (!session) { setLiveData(p => ({ ...p, loading: false })); return; }
 
       const { data: vendor } = await supabase
-        .from('vendors').select('id, subscription_tier, business_name, logo_url, category, etsy_shop_id, shopify_domain, stripe_customer_id, ai_coupon_count_this_month').eq('user_id', session.user.id).maybeSingle();
+        .from('vendors').select('id, subscription_tier, business_name, logo_url, category, etsy_shop_id, shopify_domain, shopify_shop_name, shopify_access_token, stripe_customer_id, ai_coupon_count_this_month').eq('user_id', session.user.id).maybeSingle();
 
       if (!vendor) { setLiveData(p => ({ ...p, loading: false })); return; }
       setVendorId(vendor.id);
@@ -1976,9 +2018,11 @@ export default function DashboardPage() {
       if (vendor.logo_url)      setVendorLogoUrl(vendor.logo_url);
       if (vendor.category)      setVendorCategory(vendor.category);
       setEtsyConnected(!!vendor.etsy_shop_id);
+      setShopifyConnected(!!(vendor.shopify_domain && vendor.shopify_access_token));
+      setShopifyShopName(vendor.shopify_shop_name ?? '');
       setAiCouponCount(vendor.ai_coupon_count_this_month ?? 0);
       setConnectedIntegrations(
-        [vendor.etsy_shop_id, vendor.shopify_domain, vendor.stripe_customer_id].filter(Boolean).length
+        [vendor.etsy_shop_id, vendor.shopify_access_token, vendor.stripe_customer_id].filter(Boolean).length
       );
       // If we just returned from a successful Stripe checkout, prefer that plan
       // over whatever is in DB (DB update may be async / webhook-delayed)
@@ -2099,7 +2143,7 @@ export default function DashboardPage() {
           {activePage === 'deals'        && <Deals go={go} vendorId={vendorId} vendorCategory={vendorCategory} />}
           {activePage === 'new-deal'     && <CreateDeal key={editingDeal?.id ?? 'new'} go={go} initBizName={businessName} initCategory={vendorCategory} editingDeal={editingDeal} />}
           {activePage === 'analytics'    && <Analytics />}
-          {activePage === 'integrations' && <Integrations plan={plan} etsyConnected={etsyConnected} />}
+          {activePage === 'integrations' && <Integrations plan={plan} etsyConnected={etsyConnected} shopifyConnected={shopifyConnected} shopifyShopName={shopifyShopName} />}
           {activePage === 'billing'      && <Billing plan={plan} aiCouponCount={aiCouponCount} activeDealCount={liveData.deals.filter(d => d.is_active).length} />}
           {activePage === 'profile'      && <Profile vendorId={vendorId} plan={plan} />}
         </div>
