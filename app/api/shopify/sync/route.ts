@@ -3,7 +3,8 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 
-const API_VERSION = process.env.SHOPIFY_API_VERSION || '2024-01';
+// Use a stable, supported API version
+const API_VERSION = process.env.SHOPIFY_API_VERSION || '2024-10';
 
 const serviceSupabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -11,11 +12,15 @@ const serviceSupabase = createClient(
 );
 
 async function shopifyGet(shop: string, token: string, path: string) {
-  const res = await fetch(`https://${shop}/admin/api/${API_VERSION}/${path}`, {
-    headers: { 'X-Shopify-Access-Token': token, 'Content-Type': 'application/json' },
+  const url = `https://${shop}/admin/api/${API_VERSION}/${path}`;
+  const res = await fetch(url, {
+    headers: { 'X-Shopify-Access-Token': token },
   });
-  if (!res.ok) throw new Error(`Shopify API error ${res.status}: ${path}`);
-  return res.json();
+  const body = await res.text();
+  if (!res.ok) {
+    throw new Error(`Shopify ${res.status} on ${path}: ${body.slice(0, 300)}`);
+  }
+  return JSON.parse(body);
 }
 
 export async function POST(_request: NextRequest) {
@@ -46,12 +51,13 @@ export async function POST(_request: NextRequest) {
     return NextResponse.json({ error: 'Shopify not connected' }, { status: 400 });
   }
 
-  const shop  = vendor.shopify_domain;
-  const token = vendor.shopify_access_token;
+  const shop  = vendor.shopify_domain as string;
+  const token = vendor.shopify_access_token as string;
+  const errors: string[] = [];
 
   // ── Sync products ─────────────────────────────────────────────────
-  interface ShopifyVariant { price: string; }
-  interface ShopifyImage   { src: string; }
+  interface ShopifyVariant { price: string }
+  interface ShopifyImage   { src: string }
   interface ShopifyProduct {
     id: number; title: string; body_html: string; product_type: string;
     handle: string; status: string; tags: string;
@@ -59,43 +65,59 @@ export async function POST(_request: NextRequest) {
   }
 
   let productsSynced = 0;
-  try {
-    const { products } = await shopifyGet(shop, token, 'products.json?limit=250&status=active&fields=id,title,body_html,product_type,handle,status,tags,images,variants');
-    const productRows = (products as ShopifyProduct[]).map(p => {
-      const prices = p.variants.map((v) => parseFloat(v.price)).filter(Boolean);
-      return {
-        vendor_id:          vendor.id,
-        shopify_product_id: p.id,
-        title:              p.title,
-        body_html:          p.body_html ?? null,
-        product_type:       p.product_type ?? null,
-        handle:             p.handle ?? null,
-        status:             p.status ?? 'active',
-        image_url:          p.images?.[0]?.src ?? null,
-        price_min:          prices.length ? Math.min(...prices) : null,
-        price_max:          prices.length ? Math.max(...prices) : null,
-        variants_count:     p.variants.length,
-        tags:               p.tags ? p.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : [],
-        // Flag products with no sales traction for coupon targeting
-        flag_for_coupon:    false,
-        synced_at:          new Date().toISOString(),
-      };
-    });
+  let productsFound  = 0;
 
-    if (productRows.length) {
-      await serviceSupabase
+  try {
+    const data = await shopifyGet(
+      shop, token,
+      'products.json?limit=250&status=active',
+    );
+    const products: ShopifyProduct[] = data.products ?? [];
+    productsFound = products.length;
+
+    if (products.length > 0) {
+      const productRows = products.map(p => {
+        const prices = (p.variants ?? []).map(v => parseFloat(v.price)).filter(n => !isNaN(n));
+        return {
+          vendor_id:          vendor.id,
+          shopify_product_id: p.id,
+          title:              p.title ?? '',
+          body_html:          p.body_html ?? null,
+          product_type:       p.product_type ?? null,
+          handle:             p.handle ?? null,
+          status:             p.status ?? 'active',
+          image_url:          p.images?.[0]?.src ?? null,
+          price_min:          prices.length ? Math.min(...prices) : null,
+          price_max:          prices.length ? Math.max(...prices) : null,
+          variants_count:     (p.variants ?? []).length,
+          tags:               p.tags ? p.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : [],
+          flag_for_coupon:    false,
+          synced_at:          new Date().toISOString(),
+        };
+      });
+
+      const { error: upsertError } = await serviceSupabase
         .from('shopify_products')
         .upsert(productRows, { onConflict: 'vendor_id,shopify_product_id' });
-      productsSynced = productRows.length;
+
+      if (upsertError) {
+        errors.push(`Products DB error: ${upsertError.message}`);
+      } else {
+        productsSynced = productRows.length;
+      }
     }
   } catch (err) {
-    console.error('[Shopify sync] Products error:', err);
+    errors.push(`Products fetch error: ${String(err)}`);
   }
 
   // ── Sync discount codes ───────────────────────────────────────────
   let discountsSynced = 0;
+  let priceRulesFound = 0;
+
   try {
-    const { price_rules } = await shopifyGet(shop, token, 'price_rules.json?limit=250');
+    const data = await shopifyGet(shop, token, 'price_rules.json?limit=250');
+    const priceRules = data.price_rules ?? [];
+    priceRulesFound = priceRules.length;
 
     interface PriceRule {
       id: number; value_type: string; value: string; usage_count: number;
@@ -103,10 +125,10 @@ export async function POST(_request: NextRequest) {
     }
 
     const discountRows: object[] = [];
-    for (const rule of (price_rules as PriceRule[]).slice(0, 50)) {
+    for (const rule of (priceRules as PriceRule[]).slice(0, 50)) {
       try {
-        const { discount_codes } = await shopifyGet(shop, token, `price_rules/${rule.id}/discount_codes.json?limit=5`);
-        const firstCode = discount_codes?.[0]?.code ?? null;
+        const codeData = await shopifyGet(shop, token, `price_rules/${rule.id}/discount_codes.json?limit=5`);
+        const firstCode = codeData.discount_codes?.[0]?.code ?? null;
         if (firstCode) {
           discountRows.push({
             vendor_id:     vendor.id,
@@ -121,23 +143,33 @@ export async function POST(_request: NextRequest) {
             synced_at:     new Date().toISOString(),
           });
         }
-      } catch { /* skip individual rule errors */ }
+      } catch { /* individual rule errors non-critical */ }
     }
 
-    if (discountRows.length) {
-      await serviceSupabase
+    if (discountRows.length > 0) {
+      const { error: upsertError } = await serviceSupabase
         .from('shopify_discounts')
         .upsert(discountRows, { onConflict: 'vendor_id,price_rule_id' });
-      discountsSynced = discountRows.length;
+
+      if (upsertError) {
+        errors.push(`Discounts DB error: ${upsertError.message}`);
+      } else {
+        discountsSynced = discountRows.length;
+      }
     }
   } catch (err) {
-    console.error('[Shopify sync] Discounts error:', err);
+    errors.push(`Discounts fetch error: ${String(err)}`);
   }
 
   return NextResponse.json({
+    ok:               errors.length === 0,
     products_synced:  productsSynced,
     discounts_synced: discountsSynced,
+    products_found:   productsFound,
+    price_rules_found: priceRulesFound,
     shop,
+    api_version:      API_VERSION,
+    errors:           errors.length ? errors : undefined,
   });
 }
 
