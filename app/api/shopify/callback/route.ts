@@ -92,6 +92,12 @@ export async function GET(request: NextRequest) {
     refresh_token?: string;
     expires_in?: number;
   };
+
+  // DEBUG — log full Shopify token response to see if expires_in / refresh_token are present
+  console.log('[Shopify OAuth] token response keys:', Object.keys(tokens));
+  console.log('[Shopify OAuth] has expires_in:', !!tokens.expires_in, '| value:', tokens.expires_in);
+  console.log('[Shopify OAuth] has refresh_token:', !!tokens.refresh_token);
+
   const { access_token, scope } = tokens;
   const expiresAt = tokens.expires_in
     ? new Date(Date.now() + tokens.expires_in * 1000).toISOString()
