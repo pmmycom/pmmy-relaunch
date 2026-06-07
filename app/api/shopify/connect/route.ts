@@ -50,12 +50,13 @@ export async function GET(request: NextRequest) {
 
   const state = crypto.randomUUID();
 
-  const authUrl = `https://${shopDomain}/admin/oauth/authorize?` + new URLSearchParams({
-    client_id:    SHOPIFY_API_KEY,
-    scope:        SCOPES,
-    redirect_uri: REDIRECT_URI,
-    state,
-  });
+  // Build URL manually — URLSearchParams encodes commas as %2C which breaks Shopify scope parsing
+  const authUrl =
+    `https://${shopDomain}/admin/oauth/authorize` +
+    `?client_id=${SHOPIFY_API_KEY}` +
+    `&scope=${SCOPES}` +                               // commas must stay literal
+    `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
+    `&state=${state}`;
 
   const response = NextResponse.redirect(authUrl);
   response.cookies.set('shopify_oauth_state',  state,      { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 600 });
