@@ -68,9 +68,10 @@ export async function POST(_request: NextRequest) {
   let productsFound  = 0;
 
   try {
+    // Fetch all statuses (active + draft) so dev store test products are included
     const data = await shopifyGet(
       shop, token,
-      'products.json?limit=250&status=active',
+      'products.json?limit=250',
     );
     const products: ShopifyProduct[] = data.products ?? [];
     productsFound = products.length;

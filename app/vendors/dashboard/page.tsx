@@ -1318,6 +1318,7 @@ function Integrations({ plan, etsyConnected, shopifyConnected, shopifyShopName }
   const [shopifySyncLoad,  setShopifySyncLoad]  = useState(false);
   const [shopifySynced,    setShopifySynced]    = useState(false);
   const [shopifyError,     setShopifyError]     = useState('');
+  const [shopifySyncMsg,   setShopifySyncMsg]   = useState('');
 
   const openPortal = async () => {
     setPortalLoading(true);
@@ -1345,10 +1346,27 @@ function Integrations({ plan, etsyConnected, shopifyConnected, shopifyShopName }
 
   const syncShopify = async () => {
     setShopifySyncLoad(true);
+    setShopifySyncMsg('');
     try {
-      const res = await fetch('/api/shopify/sync', { method: 'POST' });
-      if (res.ok) setShopifySynced(true);
+      const res  = await fetch('/api/shopify/sync', { method: 'POST' });
+      const data = await res.json();
+      if (data.errors?.length) {
+        setShopifySyncMsg(`Error: ${data.errors[0]}`);
+      } else if (data.products_found === 0) {
+        setShopifySyncMsg('No products found in your Shopify store.');
+      } else {
+        setShopifySynced(true);
+        setShopifySyncMsg(`Synced ${data.products_synced} products, ${data.discounts_synced} discounts.`);
+      }
+    } catch {
+      setShopifySyncMsg('Network error — check your connection.');
     } finally { setShopifySyncLoad(false); }
+  };
+
+  const disconnectShopify = async () => {
+    if (!confirm('Disconnect Shopify? This will remove the stored token and cached products.')) return;
+    await fetch('/api/shopify/disconnect', { method: 'POST' });
+    window.location.reload();
   };
 
   const planLabel = plan === 'premium' ? 'Premium ($20/mo)' : plan === 'basic' ? 'Basic ($10/mo)' : 'Free';
@@ -1395,9 +1413,19 @@ function Integrations({ plan, etsyConnected, shopifyConnected, shopifyShopName }
             🔒 Upgrade to Basic
           </button>
         ) : shopifyConnected ? (
-          <button className="dash-int-btn dash-int-btn-manage" onClick={syncShopify} disabled={shopifySyncLoad}>
-            {shopifySyncLoad ? 'Syncing…' : shopifySynced ? '✓ Synced' : '🔄 Sync Products & Discounts'}
-          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <button className="dash-int-btn dash-int-btn-manage" onClick={syncShopify} disabled={shopifySyncLoad}>
+              {shopifySyncLoad ? 'Syncing…' : shopifySynced ? '✓ Synced' : '🔄 Sync Products & Discounts'}
+            </button>
+            <button className="dash-int-btn" style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--muted)', fontSize: '0.72rem' }} onClick={disconnectShopify}>
+              Disconnect
+            </button>
+            {shopifySyncMsg && (
+              <div style={{ fontSize: '0.72rem', color: shopifySyncMsg.startsWith('Error') ? '#EF4444' : 'var(--teal)', lineHeight: 1.4 }}>
+                {shopifySyncMsg}
+              </div>
+            )}
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <input
