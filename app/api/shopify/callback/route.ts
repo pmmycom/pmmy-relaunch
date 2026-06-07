@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
   const tokenRes = await fetch(`https://${shop}/admin/oauth/access_token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ client_id: SHOPIFY_API_KEY, client_secret: SHOPIFY_API_SECRET, code }),
+    body: JSON.stringify({ client_id: SHOPIFY_API_KEY, client_secret: SHOPIFY_API_SECRET, code, expiring: '1' }),
   });
 
   if (!tokenRes.ok) {
@@ -91,6 +91,7 @@ export async function GET(request: NextRequest) {
     scope: string;
     refresh_token?: string;
     expires_in?: number;
+    refresh_token_expires_in?: number;
   };
 
   // DEBUG — log full Shopify token response to see if expires_in / refresh_token are present
