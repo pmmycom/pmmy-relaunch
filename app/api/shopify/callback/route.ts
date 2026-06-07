@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${APP_URL}/vendors/dashboard?shopify=error&reason=hmac_invalid`);
   }
 
-  // Exchange code for permanent access token
+  // Exchange code for access token (now returns expiring token + refresh_token)
   const tokenRes = await fetch(`https://${shop}/admin/oauth/access_token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -86,7 +86,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${APP_URL}/vendors/dashboard?shopify=error&reason=token_exchange`);
   }
 
-  const { access_token, scope } = await tokenRes.json() as { access_token: string; scope: string };
+  const tokens = await tokenRes.json() as {
+    access_token: string;
+    scope: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+  const { access_token, scope } = tokens;
+  const expiresAt = tokens.expires_in
+    ? new Date(Date.now() + tokens.expires_in * 1000).toISOString()
+    : null;
 
   // Fetch shop name
   let shopName = shop;
@@ -122,10 +131,12 @@ export async function GET(request: NextRequest) {
   await serviceSupabase
     .from('vendors')
     .update({
-      shopify_domain:       shop,
-      shopify_shop_name:    shopName,
-      shopify_access_token: access_token,
-      shopify_scope:        scope,
+      shopify_domain:            shop,
+      shopify_shop_name:         shopName,
+      shopify_access_token:      access_token,
+      shopify_refresh_token:     tokens.refresh_token ?? null,
+      shopify_token_expires_at:  expiresAt,
+      shopify_scope:             scope,
     })
     .eq('user_id', session.user.id);
 

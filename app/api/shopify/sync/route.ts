@@ -43,7 +43,7 @@ export async function POST(_request: NextRequest) {
 
   const { data: vendor } = await serviceSupabase
     .from('vendors')
-    .select('id, shopify_domain, shopify_access_token')
+    .select('id, shopify_domain, shopify_access_token, shopify_refresh_token, shopify_token_expires_at')
     .eq('user_id', session.user.id)
     .single();
 
@@ -51,8 +51,40 @@ export async function POST(_request: NextRequest) {
     return NextResponse.json({ error: 'Shopify not connected' }, { status: 400 });
   }
 
-  const shop  = vendor.shopify_domain as string;
-  const token = vendor.shopify_access_token as string;
+  const shop = vendor.shopify_domain as string;
+  let token  = vendor.shopify_access_token as string;
+
+  // Refresh token if expiring within 5 minutes
+  if (vendor.shopify_token_expires_at && vendor.shopify_refresh_token) {
+    const expiresIn = new Date(vendor.shopify_token_expires_at).getTime() - Date.now();
+    if (expiresIn < 5 * 60 * 1000) {
+      try {
+        const refreshRes = await fetch(`https://${shop}/admin/oauth/access_token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            client_id:     process.env.SHOPIFY_API_KEY,
+            client_secret: process.env.SHOPIFY_API_SECRET,
+            grant_type:    'refresh_token',
+            refresh_token: vendor.shopify_refresh_token,
+          }),
+        });
+        if (refreshRes.ok) {
+          const refreshed = await refreshRes.json() as {
+            access_token: string; refresh_token?: string; expires_in?: number;
+          };
+          token = refreshed.access_token;
+          await serviceSupabase.from('vendors').update({
+            shopify_access_token:     refreshed.access_token,
+            shopify_refresh_token:    refreshed.refresh_token ?? vendor.shopify_refresh_token,
+            shopify_token_expires_at: refreshed.expires_in
+              ? new Date(Date.now() + refreshed.expires_in * 1000).toISOString()
+              : null,
+          }).eq('id', vendor.id);
+        }
+      } catch { /* non-critical — proceed with existing token */ }
+    }
+  }
   const errors: string[] = [];
 
   // ── Sync products ─────────────────────────────────────────────────
