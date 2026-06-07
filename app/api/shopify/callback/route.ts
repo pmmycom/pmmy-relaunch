@@ -17,13 +17,25 @@ const serviceSupabase = createClient(
 
 // Verify Shopify HMAC on callback query params
 function verifyHmac(params: URLSearchParams): boolean {
+  if (!SHOPIFY_API_SECRET) return false;
   const hmac = params.get('hmac');
-  if (!hmac) return false;
-  const pairs: string[] = [];
-  params.forEach((v, k) => { if (k !== 'hmac') pairs.push(`${k}=${v}`); });
-  pairs.sort();
-  const digest = crypto.createHmac('sha256', SHOPIFY_API_SECRET).update(pairs.join('&')).digest('hex');
-  return crypto.timingSafeEqual(Buffer.from(digest), Buffer.from(hmac));
+  if (!hmac || hmac.length !== 64) return false;
+  try {
+    const pairs: string[] = [];
+    params.forEach((v, k) => { if (k !== 'hmac') pairs.push(`${k}=${v}`); });
+    pairs.sort();
+    const digest = crypto
+      .createHmac('sha256', SHOPIFY_API_SECRET)
+      .update(pairs.join('&'))
+      .digest('hex');
+    // Both must be 64-char hex strings for timingSafeEqual
+    return crypto.timingSafeEqual(
+      Buffer.from(digest, 'hex'),
+      Buffer.from(hmac,   'hex'),
+    );
+  } catch {
+    return false;
+  }
 }
 
 // Register a Shopify webhook
