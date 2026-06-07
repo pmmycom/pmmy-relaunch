@@ -5,7 +5,7 @@ import { cookies } from 'next/headers';
 const SHOPIFY_API_KEY = process.env.SHOPIFY_API_KEY!;
 const APP_URL        = process.env.NEXT_PUBLIC_APP_URL || 'https://pmmy.com';
 const REDIRECT_URI   = `${APP_URL}/api/shopify/callback`;
-const SCOPES         = 'read_products,read_price_rules,read_discounts,write_webhooks';
+const SCOPES         = 'read_products,read_price_rules,read_discounts';
 
 function normalizeShopDomain(raw: string): string {
   const clean = raw.trim().toLowerCase()
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
   const authUrl =
     `https://${shopDomain}/admin/oauth/authorize` +
     `?client_id=${SHOPIFY_API_KEY}` +
-    `&scope=${SCOPES}` +                               // commas must stay literal
+    `&scope=${SCOPES}` +
     `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
     `&state=${state}`;
 

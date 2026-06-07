@@ -129,12 +129,7 @@ export async function GET(request: NextRequest) {
     })
     .eq('user_id', session.user.id);
 
-  // Register webhooks (fire-and-forget — non-blocking)
-  void Promise.all([
-    registerWebhook(shop, access_token, 'products/create'),
-    registerWebhook(shop, access_token, 'products/update'),
-    registerWebhook(shop, access_token, 'products/delete'),
-  ]);
+  // Webhooks are configured via the Shopify Dev Dashboard (write_webhooks scope removed in 2026+)
 
   const response = NextResponse.redirect(`${APP_URL}/vendors/dashboard?shopify=connected`);
   response.cookies.delete('shopify_oauth_state');
