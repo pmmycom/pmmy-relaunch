@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { createBrowserClient } from '@supabase/ssr';
 import { APP_ROUTES } from '@/lib/constants';
 
-type Page = 'overview' | 'deals' | 'new-deal' | 'analytics' | 'integrations' | 'billing' | 'profile';
+type Page = 'overview' | 'deals' | 'new-deal' | 'analytics' | 'integrations' | 'listings' | 'billing' | 'profile';
 type DealStatus = 'Live' | 'Paused' | 'Expired' | 'Weekend';
 type GoFn = (p: Page, deal?: DealRow) => void;
 type Plan = 'free' | 'basic' | 'premium';
@@ -65,6 +65,7 @@ const PAGE_META: Record<Page, { title: string; sub: string }> = {
   'new-deal':     { title:'Create Deal',       sub:'Fill in your deal details — AI generates the coupon.' },
   'analytics':    { title:'Analytics',         sub:'Track visits, redemptions, and performance.' },
   'integrations': { title:'Integrations',      sub:'Connect your store and payment accounts.' },
+  'listings':     { title:'My Listings',       sub:'Synced products and discount codes from your Shopify store.' },
   'billing':      { title:'Billing',           sub:'Manage your subscription and payment method.' },
   'profile':      { title:'Business Profile',  sub:'Update your business information and settings.' },
 };
@@ -102,10 +103,10 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
 // ─── Sidebar ────────────────────────────────────────────────────
 const PLAN_ICON: Record<Plan, string> = { free: '✦', basic: '⭐', premium: '👑' };
 
-function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl, activeDeals, connectedIntegrations }: {
+function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl, activeDeals, connectedIntegrations, shopifyConnected }: {
   active: Page; go: GoFn; open: boolean; onClose: () => void;
   plan: Plan; businessName: string; logoUrl: string | null;
-  activeDeals: number; connectedIntegrations: number;
+  activeDeals: number; connectedIntegrations: number; shopifyConnected: boolean;
 }) {
   const locked = (requiredPlan: Plan) => {
     const order: Plan[] = ['free','basic','premium'];
@@ -171,6 +172,14 @@ function Sidebar({ active, go, open, onClose, plan, businessName, logoUrl, activ
             <span className="dash-nav-icon">🔗</span> Integrations
             {connectedIntegrations > 0 && <span className="dash-nav-badge">{connectedIntegrations}</span>}
           </div>
+          {shopifyConnected && (
+            <div
+              className={`dash-nav-item${active === 'listings' ? ' active' : ''}`}
+              onClick={() => nav('listings')}
+            >
+              <span className="dash-nav-icon">🛒</span> My Listings
+            </div>
+          )}
 
           <div className="dash-nav-label">Account</div>
           {([
@@ -1492,6 +1501,204 @@ function Integrations({ plan, etsyConnected, shopifyConnected, shopifyShopName }
   );
 }
 
+// ─── Listings ───────────────────────────────────────────────────
+interface ShopifyProduct {
+  id: string; shopify_product_id: number; title: string;
+  product_type: string | null; status: string; image_url: string | null;
+  price_min: number | null; price_max: number | null;
+  variants_count: number; tags: string[] | null; synced_at: string;
+}
+interface ShopifyDiscount {
+  id: string; discount_code: string; value_type: string | null;
+  value: number | null; usage_count: number; usage_limit: number | null;
+  starts_at: string | null; ends_at: string | null; synced_at: string;
+}
+
+function Listings({ shopifyShopName }: { shopifyShopName: string }) {
+  const [products,  setProducts]  = useState<ShopifyProduct[]>([]);
+  const [discounts, setDiscounts] = useState<ShopifyDiscount[]>([]);
+  const [loading,   setLoading]   = useState(true);
+  const [syncing,   setSyncing]   = useState(false);
+  const [syncMsg,   setSyncMsg]   = useState('');
+  const [tab,       setTab]       = useState<'products' | 'discounts'>('products');
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/shopify/sync');
+      if (res.ok) {
+        const data = await res.json();
+        setProducts(data.products  ?? []);
+        setDiscounts(data.discounts ?? []);
+      }
+    } catch { /* silent */ }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const sync = async () => {
+    setSyncing(true); setSyncMsg('');
+    try {
+      const res  = await fetch('/api/shopify/sync', { method: 'POST' });
+      const data = await res.json();
+      if (data.errors?.length) {
+        setSyncMsg(`Error: ${data.errors[0]}`);
+      } else {
+        setSyncMsg(`Synced ${data.products_synced} products · ${data.discounts_synced} discounts`);
+        await load();
+      }
+    } catch { setSyncMsg('Network error'); }
+    finally { setSyncing(false); }
+  };
+
+  const fmtPrice = (min: number | null, max: number | null) => {
+    if (min == null) return '—';
+    return min === max || max == null ? `$${min.toFixed(2)}` : `$${min.toFixed(2)} – $${max.toFixed(2)}`;
+  };
+
+  const fmtDiscount = (d: ShopifyDiscount) => {
+    if (!d.value) return '—';
+    return d.value_type === 'percentage' ? `${d.value}% OFF` : `$${d.value} OFF`;
+  };
+
+  const fmtDate = (s: string | null) =>
+    s ? new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+
+  return (
+    <div className="dash-listings">
+      {/* Header */}
+      <div className="dash-card" style={{ marginBottom: 20 }}>
+        <div className="dash-card-header">
+          <div>
+            <div className="dash-card-title">🛒 {shopifyShopName || 'Shopify'} Listings</div>
+            <div className="dash-card-sub">{products.length} products · {discounts.length} discount codes synced</div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {syncMsg && <span style={{ fontSize: '0.78rem', color: syncMsg.startsWith('Error') ? '#EF4444' : 'var(--teal)' }}>{syncMsg}</span>}
+            <button className="dash-topbar-btn dash-btn-teal" onClick={sync} disabled={syncing}>
+              {syncing ? '⟳ Syncing…' : '🔄 Sync Now'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="dash-tab-row">
+        <button className={`dash-tab${tab === 'products' ? ' active' : ''}`} onClick={() => setTab('products')}>
+          Products ({products.length})
+        </button>
+        <button className={`dash-tab${tab === 'discounts' ? ' active' : ''}`} onClick={() => setTab('discounts')}>
+          Discounts ({discounts.length})
+        </button>
+      </div>
+
+      {/* Products table */}
+      {tab === 'products' && (
+        <div className="dash-card" style={{ marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 }}>
+          {loading ? (
+            <div className="dash-skeleton" style={{ height: 120, borderRadius: 6 }} />
+          ) : products.length === 0 ? (
+            <div className="dash-empty">
+              <div className="dash-empty-icon">🛍️</div>
+              <div>No products synced yet.</div>
+              <button className="dash-topbar-btn dash-btn-teal" style={{ marginTop: 12 }} onClick={sync}>Sync Now</button>
+            </div>
+          ) : (
+            <div className="dash-table-wrap">
+              <table className="dash-data-table">
+                <thead>
+                  <tr>
+                    <th>Image</th>
+                    <th>Product</th>
+                    <th>Type</th>
+                    <th>Price</th>
+                    <th>Variants</th>
+                    <th>Status</th>
+                    <th>Synced</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {products.map(p => (
+                    <tr key={p.id}>
+                      <td>
+                        {p.image_url
+                          ? <img src={p.image_url} alt={p.title} style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }} />
+                          : <div style={{ width: 40, height: 40, borderRadius: 6, background: 'var(--off)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}>🛍️</div>
+                        }
+                      </td>
+                      <td><strong style={{ color: 'var(--navy)' }}>{p.title}</strong></td>
+                      <td style={{ color: 'var(--muted)', fontSize: '0.8rem' }}>{p.product_type || '—'}</td>
+                      <td style={{ fontFamily: 'var(--font-dm-mono, monospace)', fontSize: '0.82rem' }}>{fmtPrice(p.price_min, p.price_max)}</td>
+                      <td style={{ fontFamily: 'var(--font-dm-mono, monospace)', fontSize: '0.82rem', textAlign: 'center' }}>{p.variants_count}</td>
+                      <td>
+                        <span className={`dash-status-${p.status === 'active' ? 'live' : 'paused'}`}>
+                          {p.status === 'active' ? '● Active' : '○ ' + p.status}
+                        </span>
+                      </td>
+                      <td style={{ color: 'var(--muted)', fontSize: '0.75rem' }}>{fmtDate(p.synced_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Discounts table */}
+      {tab === 'discounts' && (
+        <div className="dash-card" style={{ marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 }}>
+          {loading ? (
+            <div className="dash-skeleton" style={{ height: 120, borderRadius: 6 }} />
+          ) : discounts.length === 0 ? (
+            <div className="dash-empty">
+              <div className="dash-empty-icon">🏷️</div>
+              <div>No discount codes synced yet.</div>
+              <button className="dash-topbar-btn dash-btn-teal" style={{ marginTop: 12 }} onClick={sync}>Sync Now</button>
+            </div>
+          ) : (
+            <div className="dash-table-wrap">
+              <table className="dash-data-table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Discount</th>
+                    <th>Used</th>
+                    <th>Limit</th>
+                    <th>Starts</th>
+                    <th>Expires</th>
+                    <th>Synced</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {discounts.map(d => (
+                    <tr key={d.id}>
+                      <td>
+                        <span style={{ fontFamily: 'var(--font-dm-mono, monospace)', fontWeight: 700, color: 'var(--teal)', fontSize: '0.85rem', background: 'rgba(13,148,136,0.08)', padding: '2px 8px', borderRadius: 6 }}>
+                          {d.discount_code}
+                        </span>
+                      </td>
+                      <td style={{ fontWeight: 700, color: 'var(--navy)' }}>{fmtDiscount(d)}</td>
+                      <td style={{ fontFamily: 'var(--font-dm-mono, monospace)', fontSize: '0.82rem' }}>{d.usage_count}</td>
+                      <td style={{ fontFamily: 'var(--font-dm-mono, monospace)', fontSize: '0.82rem' }}>{d.usage_limit ?? '∞'}</td>
+                      <td style={{ color: 'var(--muted)', fontSize: '0.78rem' }}>{fmtDate(d.starts_at)}</td>
+                      <td style={{ color: d.ends_at && new Date(d.ends_at) < new Date() ? '#EF4444' : 'var(--muted)', fontSize: '0.78rem' }}>
+                        {fmtDate(d.ends_at)}
+                      </td>
+                      <td style={{ color: 'var(--muted)', fontSize: '0.75rem' }}>{fmtDate(d.synced_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Billing ────────────────────────────────────────────────────
 interface InvoiceRow { id: string; date: string; description: string; amount: string; status: string | null; pdf: string | null; hosted_url: string | null; }
 interface PaymentMethod { brand: string; last4: string; }
@@ -2147,7 +2354,7 @@ export default function DashboardPage() {
 
   return (
     <div className="dash-layout">
-      <Sidebar active={activePage} go={go} open={sidebarOpen} onClose={() => setSidebarOpen(false)} plan={plan} businessName={businessName} logoUrl={vendorLogoUrl} activeDeals={liveData.deals.filter(d => d.is_active).length} connectedIntegrations={connectedIntegrations} />
+      <Sidebar active={activePage} go={go} open={sidebarOpen} onClose={() => setSidebarOpen(false)} plan={plan} businessName={businessName} logoUrl={vendorLogoUrl} activeDeals={liveData.deals.filter(d => d.is_active).length} connectedIntegrations={connectedIntegrations} shopifyConnected={shopifyConnected} />
 
       <div className="dash-main">
         <div className="dash-topbar">
@@ -2172,6 +2379,7 @@ export default function DashboardPage() {
           {activePage === 'new-deal'     && <CreateDeal key={editingDeal?.id ?? 'new'} go={go} initBizName={businessName} initCategory={vendorCategory} editingDeal={editingDeal} />}
           {activePage === 'analytics'    && <Analytics />}
           {activePage === 'integrations' && <Integrations plan={plan} etsyConnected={etsyConnected} shopifyConnected={shopifyConnected} shopifyShopName={shopifyShopName} />}
+          {activePage === 'listings'     && <Listings shopifyShopName={shopifyShopName} />}
           {activePage === 'billing'      && <Billing plan={plan} aiCouponCount={aiCouponCount} activeDealCount={liveData.deals.filter(d => d.is_active).length} />}
           {activePage === 'profile'      && <Profile vendorId={vendorId} plan={plan} />}
         </div>

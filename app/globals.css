@@ -900,6 +900,17 @@
 .dash-card-sub { font-size:0.73rem; color:var(--muted); margin-bottom:16px; }
 .dash-card-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; }
 
+/* ── MY LISTINGS ──────────────────────────────────────────────── */
+.dash-listings { display:flex; flex-direction:column; gap:0; }
+.dash-tab-row  { display:flex; gap:0; border-bottom:none; }
+.dash-tab      { padding:10px 22px; font-size:0.82rem; font-weight:600; color:var(--muted); background:var(--off); border:1px solid var(--border); border-bottom:none; cursor:pointer; transition:all 0.15s; font-family:var(--font-epilogue, sans-serif); }
+.dash-tab:first-child { border-radius:10px 0 0 0; }
+.dash-tab:last-child  { border-radius:0 10px 0 0; }
+.dash-tab.active { background:var(--white); color:var(--teal); border-color:var(--border); border-bottom-color:var(--white); z-index:1; }
+.dash-tab:hover:not(.active) { color:var(--text); background:var(--border); }
+.dash-empty    { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:48px 24px; gap:8px; color:var(--muted); font-size:0.85rem; }
+.dash-empty-icon { font-size:2.5rem; }
+
 /* Grid layouts */
 .dash-col-7-5 { display:grid; grid-template-columns:1.4fr 1fr; gap:16px; margin-bottom:16px; }
 .dash-two-col { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
