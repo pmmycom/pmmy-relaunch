@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Founding Vendors — PMMY</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --navy: #1F3A52;
+    --navy-deep: #14283A;
+    --ink: #1A2332;
+    --paper: #FAFAF7;       /* off-white, slightly cool, NOT cream */
+    --paper-tint: #F2F0EA;  /* slightly warmer for sections */
+    --ice: #DCE6F1;
+    --coral: #E8804C;       /* PMMY accent */
+    --coral-soft: #FDEEE2;
+    --sage: #5B9279;
+    --muted: #6B7280;
+    --rule: #D9D5CB;
+    --rule-soft: #E8E5DB;
+
+    --max: 1120px;
+    --pad: clamp(1.25rem, 4vw, 2rem);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Typography ---------------------------- */
+  h1, h2, h3, .display {
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 600;
+    color: var(--navy);
+    letter-spacing: -0.01em;
+    line-height: 1.08;
+    margin: 0;
+  }
+  .eyebrow {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--coral);
+    font-weight: 500;
+  }
+  .meta {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  p { margin: 0 0 1em; }
+  a { color: var(--navy); text-decoration: underline; text-decoration-color: var(--coral); text-underline-offset: 3px; }
+  a:hover { color: var(--coral); }
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--coral);
+    outline-offset: 2px;
+  }
+
+  /* Layout ---------------------------- */
+  .container {
+    max-width: var(--max);
+    margin: 0 auto;
+    padding-left: var(--pad);
+    padding-right: var(--pad);
+  }
+  section { padding: clamp(3.5rem, 8vw, 6rem) 0; }
+  .section-tint { background: var(--paper-tint); }
+  hr.rule { border: 0; border-top: 1px solid var(--rule); margin: 0; }
+
+  /* Nav ---------------------------- */
+  nav.top {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(8px);
+    background: rgba(250, 250, 247, 0.85);
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  nav.top .row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 0;
+  }
+  .brand {
+    font-family: 'Fraunces', serif;
+    font-weight: 700; font-size: 1.4rem;
+    color: var(--navy); text-decoration: none;
+    letter-spacing: -0.02em;
+  }
+  .brand sup { font-family: 'JetBrains Mono', monospace; font-size: 0.5em; color: var(--coral); margin-left: 4px; font-weight: 500; vertical-align: super; }
+  nav.top .slots {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; color: var(--ink);
+    background: var(--coral-soft);
+    border: 1px solid var(--coral);
+    border-radius: 999px;
+    padding: 6px 14px;
+  }
+  nav.top .slots strong { color: var(--coral); font-weight: 600; }
+
+  /* Hero ---------------------------- */
+  .hero { padding-top: clamp(3rem, 7vw, 5rem); padding-bottom: clamp(2.5rem, 6vw, 4rem); }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: clamp(2rem, 5vw, 4rem);
+    align-items: end;
+  }
+  .hero h1 {
+    font-size: clamp(2.4rem, 5.5vw, 4.2rem);
+    margin-top: 1.5rem;
+  }
+  .hero h1 em {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--coral);
+  }
+  .hero .lede {
+    font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+    color: var(--ink);
+    margin-top: 1.5rem;
+    max-width: 38ch;
+  }
+  .hero .actions { margin-top: 2rem; display: flex; gap: 0.9rem; flex-wrap: wrap; }
+  .hero-side {
+    border-left: 1px solid var(--rule);
+    padding-left: clamp(1.5rem, 3vw, 2.5rem);
+    margin-bottom: 0.3rem;
+  }
+  .hero-side .stamp {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    color: var(--navy);
+    font-size: 1.05rem;
+    line-height: 1.45;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 1.5rem;
+  }
+  .hero-side .counter-big {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(3.5rem, 6vw, 5rem);
+    line-height: 1;
+    color: var(--coral);
+    font-weight: 600;
+  }
+  .hero-side .counter-big .denom {
+    color: var(--navy); font-size: 0.55em; margin-left: 0.15em;
+  }
+  .hero-side .counter-label { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
+
+  /* Buttons ---------------------------- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 0.85rem 1.4rem;
+    border-radius: 4px;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.18s ease, color 0.18s ease;
+    letter-spacing: 0.01em;
+  }
+  .btn-primary {
+    background: var(--navy); color: var(--paper);
+  }
+  .btn-primary:hover { background: var(--coral); color: var(--paper); transform: translateY(-1px); }
+  .btn-secondary {
+    background: transparent; color: var(--navy); border-color: var(--navy);
+  }
+  .btn-secondary:hover { background: var(--navy); color: var(--paper); }
+  .btn .arr { transition: transform 0.15s ease; }
+  .btn:hover .arr { transform: translateX(3px); }
+
+  /* The Offer ---------------------------- */
+  .offer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.5rem;
+    margin-top: 3rem;
+  }
+  .offer-card {
+    padding: 1.5rem 0 0 0;
+    border-top: 1px solid var(--rule);
+  }
+  .offer-card .label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    color: var(--coral);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+  .offer-card h3 {
+    font-size: 1.4rem;
+    margin-bottom: 0.6rem;
+  }
+  .offer-card p {
+    font-size: 0.95rem;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  /* The Wall ---------------------------- */
+  .wall {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.6rem;
+    margin-top: 3rem;
+    margin-bottom: 2rem;
+  }
+  @media (max-width: 720px) { .wall { grid-template-columns: repeat(3, 1fr); } }
+  .slot {
+    aspect-ratio: 1 / 1.1;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    padding: 0.85rem;
+    display: flex; flex-direction: column; justify-content: space-between;
+    transition: transform 0.15s ease, border-color 0.2s ease;
+  }
+  .slot.claimed {
+    background: var(--navy);
+    color: var(--paper);
+    border-color: var(--navy);
+  }
+  .slot.claimed:hover { transform: translateY(-2px); }
+  .slot .num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px; letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .slot.claimed .num { color: var(--ice); }
+  .slot .name {
+    font-family: 'Fraunces', serif;
+    font-size: 0.9rem; line-height: 1.15;
+    font-weight: 500;
+  }
+  .slot.claimed .name { color: var(--paper); }
+  .slot.open .name {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-style: italic;
+    font-weight: 400;
+  }
+
+  .wall-meta {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-top: 0.5rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .wall-meta strong { color: var(--coral); }
+
+  /* How it works ---------------------------- */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2.5rem;
+    margin-top: 3rem;
+    position: relative;
+  }
+  @media (max-width: 760px) { .steps { grid-template-columns: 1fr; gap: 2rem; } }
+  .step h3 {
+    font-size: 1.35rem;
+    margin-bottom: 0.6rem;
+    margin-top: 1rem;
+  }
+  .step .num {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 2.5rem;
+    color: var(--coral);
+    line-height: 1;
+    font-weight: 600;
+  }
+  .step p { font-size: 0.97rem; color: var(--ink); margin: 0; }
+
+  /* Why ---------------------------- */
+  .why-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: clamp(2rem, 5vw, 4rem);
+    align-items: start;
+    margin-top: 2rem;
+  }
+  @media (max-width: 760px) { .why-grid { grid-template-columns: 1fr; } }
+  .why h2 { font-size: clamp(1.8rem, 3.5vw, 2.6rem); }
+  .why .points p {
+    font-size: 1.02rem;
+    border-left: 2px solid var(--coral);
+    padding-left: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+  .why .points p:last-child { margin-bottom: 0; }
+  .why .points strong { color: var(--navy); }
+
+  /* Founder note ---------------------------- */
+  .founder {
+    background: var(--navy);
+    color: var(--paper);
+    padding: clamp(3rem, 6vw, 5rem) 0;
+  }
+  .founder .eyebrow { color: var(--coral); }
+  .founder h2 { color: var(--paper); font-size: clamp(1.7rem, 3vw, 2.3rem); margin-bottom: 1.5rem; }
+  .founder p { color: var(--ice); font-size: 1.05rem; max-width: 64ch; }
+  .founder .sig {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 1.4rem;
+    color: var(--paper);
+    margin-top: 2rem;
+  }
+  .founder .sig small {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-style: normal;
+    font-size: 0.7rem;
+    color: var(--ice);
+    letter-spacing: 0.1em;
+    margin-top: 0.3rem;
+    text-transform: uppercase;
+  }
+
+  /* FAQ ---------------------------- */
+  .faq { display: grid; gap: 0; margin-top: 2.5rem; }
+  details.qa {
+    border-top: 1px solid var(--rule);
+    padding: 1.5rem 0;
+  }
+  details.qa:last-of-type { border-bottom: 1px solid var(--rule); }
+  details.qa summary {
+    cursor: pointer;
+    font-family: 'Fraunces', serif;
+    font-size: 1.2rem;
+    color: var(--navy);
+    font-weight: 500;
+    list-style: none;
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 1rem;
+  }
+  details.qa summary::-webkit-details-marker { display: none; }
+  details.qa summary::after {
+    content: "+";
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--coral);
+    font-size: 1.4rem;
+    transition: transform 0.2s ease;
+    line-height: 1;
+  }
+  details.qa[open] summary::after { content: "−"; }
+  details.qa p {
+    margin-top: 1rem;
+    color: var(--ink);
+    font-size: 0.97rem;
+  }
+
+  /* Apply form ---------------------------- */
+  .apply {
+    background: var(--paper-tint);
+    border: 1px solid var(--rule);
+    padding: clamp(2rem, 5vw, 3.5rem);
+    margin-top: 3rem;
+    border-radius: 4px;
+  }
+  .apply h2 { font-size: clamp(1.7rem, 3vw, 2.2rem); margin-bottom: 0.6rem; }
+  .apply .sub { color: var(--muted); margin-bottom: 2.2rem; font-size: 1rem; }
+  .apply form { display: grid; gap: 1.2rem; max-width: 560px; }
+  .apply label {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--navy);
+    margin-bottom: 0.45rem;
+  }
+  .apply input, .apply textarea {
+    width: 100%;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    border-radius: 3px;
+    font-family: 'Inter', sans-serif;
+    font-size: 1rem;
+    color: var(--ink);
+    transition: border-color 0.15s ease;
+  }
+  .apply input:focus, .apply textarea:focus { border-color: var(--coral); }
+  .apply textarea { min-height: 110px; resize: vertical; }
+  .apply .small { font-size: 0.85rem; color: var(--muted); }
+
+  /* Footer ---------------------------- */
+  footer {
+    padding: 2.5rem 0;
+    border-top: 1px solid var(--rule);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  footer .row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+
+  /* Responsive ---------------------------- */
+  @media (max-width: 760px) {
+    .hero-grid { grid-template-columns: 1fr; }
+    .hero-side { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); padding-top: 2rem; margin-top: 2rem; }
+    .offer-grid { gap: 1.25rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="top">
+  <div class="container row">
+    <a href="#" class="brand">PMMY<sup>BETA</sup></a>
+    <div class="slots">
+      <strong>21</strong> of 25 founding slots open
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="container hero-grid">
+    <div>
+      <div class="eyebrow">Founding Vendor Program / Closes Jul 24, 2026</div>
+      <h1>We don't need 500,000 vendors. <em>We need 25.</em></h1>
+      <p class="lede">PMMY is a deals platform built for indie Shopify shops. We're selecting our founding twenty-five — the shops we'll work alongside as we build the rest of this. If that's you, we'd love to talk.</p>
+      <div class="actions">
+        <a href="#apply" class="btn btn-primary">Apply for a slot <span class="arr">→</span></a>
+        <a href="#how" class="btn btn-secondary">How it works</a>
+      </div>
+    </div>
+
+    <aside class="hero-side">
+      <div class="stamp">"Etsy banned us. Meta ads were eating our margins. We needed something different — so we're building it. We want 25 shops to build it with us."</div>
+      <div class="counter-big">4<span class="denom">/25</span></div>
+      <div class="counter-label">Founding slots claimed so far</div>
+    </aside>
+  </div>
+</header>
+
+<hr class="rule" />
+
+<!-- THE OFFER -->
+<section class="section-tint">
+  <div class="container">
+    <div class="eyebrow">What founding vendors get</div>
+    <h2 style="font-size: clamp(1.9rem, 3.5vw, 2.6rem); max-width: 22ch; margin-top: 0.8rem;">A real seat at the table. Not a starter pack.</h2>
+
+    <div class="offer-grid">
+      <div class="offer-card">
+        <div class="label">For life</div>
+        <h3>Free access to every paid feature</h3>
+        <p>Whatever we launch — featured placement tiers, advanced analytics, marketing tools — you get it free. Forever. Not a 90-day trial.</p>
+      </div>
+      <div class="offer-card">
+        <div class="label">First 90 days</div>
+        <h3>Featured placement on the deals feed</h3>
+        <p>Your deals surface ahead of standard vendors during PMMY's launch window. Top-of-feed visibility when consumer traffic is highest.</p>
+      </div>
+      <div class="offer-card">
+        <div class="label">Forever</div>
+        <h3>Founding Vendor badge</h3>
+        <p>A trust signal on your listings and on your shop. We made it small and intentional — not a banner.</p>
+      </div>
+      <div class="offer-card">
+        <div class="label">Direct line</div>
+        <h3>Input on the product roadmap</h3>
+        <p>Monthly call with the founders. You tell us what indie shops actually need, we build it. This is the part we mean most.</p>
+      </div>
+      <div class="offer-card">
+        <div class="label">At launch</div>
+        <h3>Your name in the launch announcement</h3>
+        <p>Press release, Product Hunt, founder post — your shop named as part of the founding cohort. Real visibility on launch day.</p>
+      </div>
+      <div class="offer-card">
+        <div class="label">If we make it</div>
+        <h3>Equity-style consideration</h3>
+        <p>If PMMY raises or exits, founding vendors aren't forgotten. We're putting this in writing in your agreement. We'll talk specifics on the call.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- THE WALL -->
+<section>
+  <div class="container">
+    <div class="eyebrow">The founding wall</div>
+    <h2 style="font-size: clamp(1.9rem, 3.5vw, 2.6rem); max-width: 22ch; margin-top: 0.8rem;">Twenty-five slots. Filling in real time.</h2>
+    <p style="max-width: 60ch; margin-top: 1rem; color: var(--muted);">When you join, your shop's name goes up on the wall — visible to every visitor to this page. Open slots are first-come, first-served. We close applications when we hit 25, or on July 24, whichever happens first.</p>
+
+    <div class="wall" aria-label="Founding vendor wall, 25 slots">
+      <!-- 4 claimed (placeholder names — replace with real signups) -->
+      <div class="slot claimed"><span class="num">01</span><span class="name">Frostbeard Studio</span></div>
+      <div class="slot claimed"><span class="num">02</span><span class="name">LUINY</span></div>
+      <div class="slot claimed"><span class="num">03</span><span class="name">SLAB Jewellery</span></div>
+      <div class="slot claimed"><span class="num">04</span><span class="name">Silk and Willow</span></div>
+      <!-- 21 open -->
+      <div class="slot open"><span class="num">05</span><span class="name">your shop</span></div>
+      <div class="slot open"><span class="num">06</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">07</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">08</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">09</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">10</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">11</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">12</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">13</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">14</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">15</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">16</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">17</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">18</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">19</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">20</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">21</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">22</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">23</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">24</span><span class="name">open</span></div>
+      <div class="slot open"><span class="num">25</span><span class="name">open</span></div>
+    </div>
+
+    <div class="wall-meta">
+      <span>Claimed: 4 / 25</span>
+      <span>Open: <strong>21 slots</strong></span>
+      <span>Closes Jul 24, 2026</span>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how" class="section-tint">
+  <div class="container">
+    <div class="eyebrow">How it works</div>
+    <h2 style="font-size: clamp(1.9rem, 3.5vw, 2.6rem); max-width: 24ch; margin-top: 0.8rem;">One click to connect. We do the rest.</h2>
+
+    <div class="steps">
+      <div class="step">
+        <div class="num">I.</div>
+        <h3>Connect your Shopify store</h3>
+        <p>Click "Connect Shopify" and authorize PMMY. We pull your listings and any active discount codes automatically. Setup takes about five minutes.</p>
+      </div>
+      <div class="step">
+        <div class="num">II.</div>
+        <h3>We surface your deals</h3>
+        <p>Your products and promo codes appear on the PMMY consumer deals feed. Shoppers find you through category browsing, search, and our weekly newsletter.</p>
+      </div>
+      <div class="step">
+        <div class="num">III.</div>
+        <h3>Buyers click through to your shop</h3>
+        <p>Every click goes directly to your store. You own the checkout, the customer data, the relationship. We don't touch any of it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHY PMMY -->
+<section class="why">
+  <div class="container">
+    <div class="why-grid">
+      <div>
+        <div class="eyebrow">Why this exists</div>
+        <h2 style="margin-top: 0.8rem;">The platforms got hostile. We're building one that isn't.</h2>
+      </div>
+      <div class="points">
+        <p><strong>Etsy raised fees again.</strong> Plus algorithm changes that buried small shops without warning. We're done renting our customer relationships from a marketplace that doesn't see us.</p>
+        <p><strong>Meta ads got priced out for indie shops.</strong> CPCs for "small business owner" audiences hit $4. Margins on a $35 candle can't survive a $20 customer acquisition cost.</p>
+        <p><strong>Customers want indie. They just can't find it.</strong> The big platforms surface what pays for placement. PMMY surfaces what's actually interesting. Different rules, same internet.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOUNDER NOTE -->
+<section class="founder">
+  <div class="container">
+    <div class="eyebrow">A note from the founders</div>
+    <h2>We've spent the last six months building this. Now we want twenty-five shops to build the rest of it with us.</h2>
+    <p>We're a small two-person team — a daughter and her dad. Janice runs operations and product, John handles partnerships and the long view. We're not a venture-backed startup with a 30-person growth team. We're betting our own time and money on this because we think indie Shopify makers deserve a better deal than what's currently on offer.</p>
+    <p>If you're an indie shop owner — solo, two-person, hand-making your products, fighting the platform algorithm tax — we want you in the founding cohort. Reach out. Tell us what you make and what's broken in your current setup. We read every reply.</p>
+    <div class="sig">— Janice &amp; John<small>Founders, PMMY</small></div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section>
+  <div class="container">
+    <div class="eyebrow">Frequently asked</div>
+    <h2 style="font-size: clamp(1.9rem, 3.5vw, 2.6rem); margin-top: 0.8rem;">Questions, mostly real ones.</h2>
+
+    <div class="faq">
+      <details class="qa">
+        <summary>Is this actually free, or are you going to start charging at some point?</summary>
+        <p>Founding vendors are free for life. Paid tiers will exist post-launch (featured placement, advanced analytics, possibly premium ad tools) — and founding vendors get those free too. We're putting it in writing in your agreement. The 25 founding slots is the only thing that doesn't repeat.</p>
+      </details>
+      <details class="qa">
+        <summary>What does PMMY get out of this if we're not paying?</summary>
+        <p>Three things. One: a strong deals feed at launch so we look real to subsequent vendors. Two: testimonials, feedback, and product input from people who actually run shops. Three: word of mouth — founding vendors who love the platform tell other indie shop owners. Honest answer.</p>
+      </details>
+      <details class="qa">
+        <summary>Do I lose customer data or control over my store?</summary>
+        <p>No. We pull listings and discount codes via the standard Shopify API. Every sale goes through your store. You own the customer, the checkout, the data, the relationship. PMMY surfaces your deals — your shop handles the rest.</p>
+      </details>
+      <details class="qa">
+        <summary>What if PMMY shuts down?</summary>
+        <p>Realistic question. If we shut down, you disconnect Shopify and lose nothing — your store, your customers, your data are yours. The risk on your side is the time it took to apply, which is about ten minutes. We're trying to earn your trust, not lock you in.</p>
+      </details>
+      <details class="qa">
+        <summary>How is this different from Honey, RetailMeNot, Slickdeals, etc?</summary>
+        <p>Those platforms are built around the biggest brands paying for placement. They surface Walmart, Amazon, and Nike deals because that's where the money is. PMMY is built specifically for indie shops, which means our entire feed curation, search, and consumer audience is geared toward people who want indie — not bargain hunters chasing big-brand markdowns.</p>
+      </details>
+      <details class="qa">
+        <summary>I'm not a Shopify store yet. Can I still join?</summary>
+        <p>Not in the founding cohort, no. The 25 slots require Shopify integration, which is what we've built the platform around. If you're planning to move to Shopify in the next 60 days, reach out anyway — we'll keep you on a waitlist for the next cohort.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- APPLY -->
+<section id="apply" class="section-tint">
+  <div class="container">
+    <div class="apply">
+      <div class="eyebrow">Apply</div>
+      <h2 style="margin-top: 0.6rem;">Tell us about your shop.</h2>
+      <p class="sub">If you're a fit, we'll send a 5-min walkthrough and set up time for a 10-min onboarding call. We respond within 24 hours.</p>
+
+      <form>
+        <div>
+          <label for="name">Your name</label>
+          <input id="name" type="text" placeholder="First name" required />
+        </div>
+        <div>
+          <label for="shop">Shop name + URL</label>
+          <input id="shop" type="text" placeholder="e.g., LUINY — luiny.com" required />
+        </div>
+        <div>
+          <label for="email">Email</label>
+          <input id="email" type="email" placeholder="you@yourshop.com" required />
+        </div>
+        <div>
+          <label for="about">In one sentence: what do you make, and how long have you been doing it?</label>
+          <textarea id="about" placeholder="e.g., I make handcrafted sterling silver rings in Brooklyn. Been at it for 3 years, full-time for 1." required></textarea>
+        </div>
+        <div style="display: flex; align-items: center; gap: 1rem; margin-top: 0.5rem;">
+          <button type="submit" class="btn btn-primary">Submit application <span class="arr">→</span></button>
+          <span class="small">Takes about 60 seconds.</span>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container row">
+    <div>PMMY · Founding Vendor Program</div>
+    <div>hello@pmmy.com</div>
+    <div>Closes Jul 24, 2026</div>
+  </div>
+</footer>
+
+</body>
+</html>
