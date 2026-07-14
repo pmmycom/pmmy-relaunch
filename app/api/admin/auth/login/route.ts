@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
+import { applyRateLimit } from '@/lib/api-helpers';
 
 const ADMIN_EMAIL    = process.env.ADMIN_EMAIL    || '';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const JWT_SECRET     = process.env.JWT_SECRET     || 'change-in-production';
 
 export async function POST(request: NextRequest) {
+  const limited = applyRateLimit(request, 'admin:login', { limit: 5, windowSec: 300 });
+  if (limited) return limited;
   let body: { email?: string; password?: string };
   try {
     body = await request.json();

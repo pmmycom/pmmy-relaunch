@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
+import { applyRateLimit } from '@/lib/api-helpers';
 
 const serviceSupabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -107,4 +108,52 @@ export async function PATCH(
   }
 
   return NextResponse.json({ deal });
+}
+
+/** DELETE /api/deals/[id] — permanently delete a vendor's deal */
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const limited = applyRateLimit(request, 'deals:delete', { limit: 20, windowSec: 60 });
+  if (limited) return limited;
+
+  const { id } = await context.params;
+
+  const cookieStore = await cookies();
+  const supabaseAuth = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => cookieStore.getAll(),
+        setAll: (toSet) => {
+          toSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+        },
+      },
+    },
+  );
+
+  const { data: { session } } = await supabaseAuth.auth.getSession();
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const { data: vendor } = await serviceSupabase
+    .from('vendors')
+    .select('id')
+    .eq('user_id', session.user.id)
+    .single();
+  if (!vendor) return NextResponse.json({ error: 'Vendor not found' }, { status: 404 });
+
+  const { data: existing } = await serviceSupabase
+    .from('deals')
+    .select('id, vendor_id')
+    .eq('id', id)
+    .single();
+  if (!existing) return NextResponse.json({ error: 'Deal not found' }, { status: 404 });
+  if (existing.vendor_id !== vendor.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
+  const { error } = await serviceSupabase.from('deals').delete().eq('id', id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  return NextResponse.json({ success: true });
 }

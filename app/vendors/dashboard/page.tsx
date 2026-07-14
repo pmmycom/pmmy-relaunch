@@ -12,6 +12,9 @@ type GoFn = (p: Page, deal?: DealRow) => void;
 type Plan = 'free' | 'basic' | 'premium';
 
 // ─── DB types ───────────────────────────────────────────────────
+interface DbSubCategory { id: string; name: string; slug: string; }
+interface DbCategory    { id: string; name: string; slug: string; subcategories: DbSubCategory[]; }
+
 interface DealRow {
   id: string;
   title: string;
@@ -682,7 +685,7 @@ function Deals({ go, vendorId, vendorCategory }: { go: GoFn; vendorId: string | 
 }
 
 // ─── Create Deal — Coupon Engine ────────────────────────────────
-type CatKey = 'restaurant' | 'retail' | 'service' | 'grocery';
+type CatKey = string; // kept for CAT_ICONS fallback map
 type TmplKey = 'bold' | 'minimal' | 'retro';
 
 const CD_HOURS = [
@@ -738,7 +741,10 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
   })();
 
   const [headline,  setHeadline]  = useState(editingDeal?.title       || '');
-  const [cat,       setCat]       = useState<CatKey>((editingDeal?.category || initCategory || 'restaurant') as CatKey);
+  const [cat,       setCat]       = useState<CatKey>('');
+  const [subcat,    setSubcat]    = useState('');
+  const [categories, setCategories] = useState<DbCategory[]>([]);
+  const [catLoading, setCatLoading] = useState(true);
   const [discount,  setDiscount]  = useState(initDiscount);
   const [details,   setDetails]   = useState(editingDeal?.description  || '');
   const [style,     setStyle]     = useState<TmplKey>((editingDeal?.coupon_style as TmplKey) || 'bold');
@@ -758,6 +764,36 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3500); };
 
+  useEffect(() => {
+    fetch('/api/categories')
+      .then(r => r.json())
+      .then(json => {
+        const cats: DbCategory[] = json.categories ?? [];
+        setCategories(cats);
+        const stored = editingDeal?.category || initCategory || '';
+        if (stored && cats.length > 0) {
+          const parentMatch = cats.find(c => c.slug === stored);
+          if (parentMatch) {
+            setCat(stored);
+          } else {
+            let foundParent = '';
+            for (const parent of cats) {
+              if (parent.subcategories?.find(s => s.slug === stored)) {
+                foundParent = parent.slug;
+                setSubcat(stored);
+                break;
+              }
+            }
+            setCat(foundParent || cats[0].slug);
+          }
+        } else if (cats.length > 0) {
+          setCat(cats[0].slug);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setCatLoading(false));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleRegenerate = async () => {
     setRegenerating(true);
     setAiCopy(null);
@@ -768,7 +804,7 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           business_name:    initBizName || 'My Business',
-          category:         cat,
+          category:         subcat || cat,
           deal_description: dealDesc,
           style,
         }),
@@ -800,7 +836,7 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
         description:     details.trim() || null,
         discount_type:   parsedDiscount.type,
         discount_value:  parsedDiscount.val,
-        category:        cat,
+        category:        subcat || cat,
         time_start_hour: timeStart,
         time_end_hour:   timeEnd,
         expires_at:      expiresAt || null,
@@ -851,7 +887,7 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
     }
   };
 
-  const CAT_ICONS: Record<CatKey, string> = { restaurant:'🍽️', retail:'🛍️', service:'🔧', grocery:'🥦' };
+  const CAT_ICONS: Record<string, string> = { restaurant:'🍽️', retail:'🛍️', service:'🔧', grocery:'🥦' };
 
   const previewOffer  = aiCopy?.badge_text || discount || headline || 'Great Deal';
   const previewDesc   = aiCopy?.tagline   || details  || headline || '';
@@ -874,7 +910,7 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
           tagline:       previewDesc,
           grad1:         previewGrad1,
           grad2:         previewGrad2,
-          cat_icon:      CAT_ICONS[cat],
+          cat_icon:      CAT_ICONS[cat] ?? '🏪',
           category:      cat,
           time_range:    fmtTime,
           style,
@@ -925,13 +961,40 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
 
           <div style={FG}>
             <label style={LBL}>Category</label>
-            <select style={{ ...INP, appearance:'auto' }} value={cat} onChange={e => setCat(e.target.value as CatKey)}>
-              <option value="restaurant">🍽️  Restaurant</option>
-              <option value="retail">🛍️  Retail / Clothing</option>
-              <option value="service">🔧  Service</option>
-              <option value="grocery">🥦  Grocery / Produce</option>
-            </select>
+            {catLoading ? (
+              <div style={{ ...INP, color: '#94A3B8' }}>Loading categories…</div>
+            ) : (
+              <select
+                style={{ ...INP, appearance: 'auto' }}
+                value={cat}
+                onChange={e => { setCat(e.target.value); setSubcat(''); }}
+              >
+                {categories.map(c => (
+                  <option key={c.id} value={c.slug}>{c.name}</option>
+                ))}
+              </select>
+            )}
           </div>
+
+          {(() => {
+            const subs = categories.find(c => c.slug === cat)?.subcategories ?? [];
+            if (catLoading || subs.length === 0) return null;
+            return (
+              <div style={FG}>
+                <label style={LBL}>Subcategory <span style={{ color: '#94A3B8', fontWeight: 400, fontSize: '0.72rem' }}>(optional)</span></label>
+                <select
+                  style={{ ...INP, appearance: 'auto' }}
+                  value={subcat}
+                  onChange={e => setSubcat(e.target.value)}
+                >
+                  <option value="">— Any subcategory —</option>
+                  {subs.map(s => (
+                    <option key={s.id} value={s.slug}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+            );
+          })()}
 
           <div style={FG}>
             <label style={LBL}>Discount Amount <span style={{ color:'#64748B', fontWeight:400, fontSize:'0.72rem' }}>(e.g. 20%, $5, BOGO)</span></label>
@@ -1062,7 +1125,7 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
                 <div style={{ background:`linear-gradient(135deg,${previewGrad1},${previewGrad2})`, borderRadius:12, padding:20, position:'relative', overflow:'hidden', border:'2px dashed rgba(13,148,136,0.4)', marginBottom:14 }}>
                   <div style={{ position:'absolute', top:-40, right:-40, width:160, height:160, background:'radial-gradient(circle,rgba(13,148,136,0.2),transparent 70%)', borderRadius:'50%', pointerEvents:'none' }} />
                   <div style={{ fontSize:'0.65rem', fontWeight:700, color:'#14B8A6', textTransform:'uppercase', letterSpacing:'1px' }}>
-                    {CAT_ICONS[cat]}  {cat.charAt(0).toUpperCase()+cat.slice(1)}  ·  {initBizName||'Your Business'}
+                    {CAT_ICONS[cat] ?? '🏪'}  {cat.charAt(0).toUpperCase()+cat.slice(1)}  ·  {initBizName||'Your Business'}
                   </div>
                   <div style={{ fontSize:'1.2rem', fontWeight:800, color:'#fff', margin:'4px 0' }}>{initBizName||'Your Business'}</div>
                   <div style={{ fontSize:'2rem', fontWeight:800, color:'#F59E0B', letterSpacing:'-1px', lineHeight:1 }}>{previewOffer}</div>
@@ -1083,7 +1146,7 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:12 }}>
                     <div>
                       <div style={{ fontSize:'0.62rem', fontWeight:600, color:'#94A3B8', textTransform:'uppercase', letterSpacing:'1.2px', marginBottom:2 }}>
-                        {CAT_ICONS[cat]}  {cat.charAt(0).toUpperCase()+cat.slice(1)}
+                        {CAT_ICONS[cat] ?? '🏪'}  {cat.charAt(0).toUpperCase()+cat.slice(1)}
                       </div>
                       <div style={{ fontSize:'0.85rem', fontWeight:700, color:'#1E293B' }}>{initBizName||'Your Business'}</div>
                     </div>
@@ -1112,7 +1175,7 @@ function CreateDeal({ go, initBizName, initCategory, editingDeal }: {
                   <div style={{ position:'absolute', bottom:-20, right:-20, width:80, height:80, background:'rgba(255,255,255,0.1)', borderRadius:'50%', pointerEvents:'none' }} />
                   {/* Badge */}
                   <div style={{ display:'inline-block', background:'#fff', borderRadius:20, padding:'2px 10px', fontSize:'0.6rem', fontWeight:800, color:'#FF6B35', textTransform:'uppercase', letterSpacing:'1px', marginBottom:8 }}>
-                    {CAT_ICONS[cat]}  {cat.charAt(0).toUpperCase()+cat.slice(1)}  ✦  {initBizName||'Your Business'}
+                    {CAT_ICONS[cat] ?? '🏪'}  {cat.charAt(0).toUpperCase()+cat.slice(1)}  ✦  {initBizName||'Your Business'}
                   </div>
                   <div style={{ fontSize:'2.2rem', fontWeight:900, color:'#fff', textShadow:'2px 2px 0 rgba(0,0,0,0.15)', lineHeight:1, marginBottom:6 }}>{previewOffer}</div>
                   {previewDesc && <div style={{ fontSize:'0.78rem', color:'rgba(255,255,255,0.85)', marginBottom:10, fontWeight:500 }}>{previewDesc.slice(0,70)}{previewDesc.length>70?'…':''}</div>}

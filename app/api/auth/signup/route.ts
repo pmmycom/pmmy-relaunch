@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { signUpVendor } from '@/lib/auth';
+import { applyRateLimit } from '@/lib/api-helpers';
 
 export async function POST(request: NextRequest) {
+  const limited = applyRateLimit(request, 'auth:signup', { limit: 5, windowSec: 3600 });
+  if (limited) return limited;
   try {
     const body = await request.json();
     const { email, password, businessName, category, location_lat, location_lng, zip_code } = body;

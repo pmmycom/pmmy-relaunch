@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import './admin.css';
+import VendorCategoryManager from './VendorCategoryManager';
+import EmailAutomation from './EmailAutomation';
 
 /* ─── Types ───────────────────────────────────────────────────────── */
 interface ReportData {
@@ -34,7 +36,7 @@ interface ReportData {
   activity: { type: string; time: string; label: string; sub: string; icon: string }[];
 }
 
-type Section = 'overview' | 'traffic' | 'revenue' | 'deals' | 'vendors' | 'redemptions' | 'activity';
+type Section = 'overview' | 'traffic' | 'revenue' | 'deals' | 'vendors' | 'redemptions' | 'activity' | 'founders' | 'email';
 type AccentColor = 'teal' | 'amber' | 'blue' | 'green' | 'red';
 type PillColor   = 'teal' | 'green' | 'amber' | 'red' | 'blue';
 
@@ -297,11 +299,14 @@ const NAV: { id: Section; icon: string; label: string; badge?: string; tools?: b
   { id: 'vendors',     icon: '🏪', label: 'Vendors' },
   { id: 'redemptions', icon: '📲', label: 'Redemptions' },
   { id: 'activity',    icon: '🔔', label: 'Activity Log', tools: true },
+  { id: 'founders',    icon: '⭐', label: 'Founders',         tools: true },
+  { id: 'email',       icon: '✉️', label: 'Email Automation', tools: true },
 ];
 
 const TITLES: Record<Section, string> = {
   overview: 'Platform Overview', traffic: 'User Traffic', revenue: 'Revenue & Sales',
   deals: 'Deal Performance', vendors: 'Vendors', redemptions: 'Redemptions', activity: 'Activity Log',
+  founders: 'Founding Vendor Applications', email: 'Email Automation',
 };
 
 const RANGES = [
@@ -319,6 +324,18 @@ const ACT_PILL: Record<string, PillColor> = {
   deal_created: 'amber', vendor_joined: 'green', redemption: 'teal', upgrade: 'blue',
 };
 
+/* ─── Founders types ──────────────────────────────────────────────── */
+interface FounderApplication {
+  id: string;
+  name: string;
+  shop_name: string;
+  shop_url: string | null;
+  email: string;
+  description: string | null;
+  status: 'pending' | 'approved' | 'declined';
+  created_at: string;
+}
+
 /* ─── Dashboard ───────────────────────────────────────────────────── */
 export default function AdminDashboard() {
   const [section, setSection] = useState<Section>('overview');
@@ -327,6 +344,15 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState('');
   const [updated, setUpdated] = useState('just now');
+
+  /* founders state */
+  const [founders,        setFounders]        = useState<FounderApplication[]>([]);
+  const [foundersLoading, setFoundersLoading] = useState(false);
+  const [foundersError,   setFoundersError]   = useState('');
+  const [updatingId,      setUpdatingId]      = useState<string | null>(null);
+
+  /* vendor roster filter */
+  const [vendorCategoryFilter, setVendorCategoryFilter] = useState('all');
 
   /* sparkline refs (overview KPIs) */
   const spk0 = useRef<HTMLCanvasElement>(null);
@@ -365,7 +391,41 @@ export default function AdminDashboard() {
     }
   }, [range]);
 
+  const fetchFounders = useCallback(async () => {
+    setFoundersLoading(true);
+    setFoundersError('');
+    try {
+      const res = await fetch('/api/admin/founders');
+      if (res.status === 403) { window.location.href = '/admin/login'; return; }
+      if (!res.ok) throw new Error('Failed');
+      const json = await res.json();
+      setFounders(json.applications ?? []);
+    } catch {
+      setFoundersError('Failed to load applications.');
+    } finally {
+      setFoundersLoading(false);
+    }
+  }, []);
+
+  const updateFounderStatus = async (id: string, status: string) => {
+    setUpdatingId(id);
+    try {
+      const res = await fetch('/api/admin/founders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status }),
+      });
+      if (!res.ok) throw new Error('Update failed');
+      setFounders(prev => prev.map(f => f.id === id ? { ...f, status: status as FounderApplication['status'] } : f));
+    } catch {
+      alert('Failed to update status.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => { if (section === 'founders') fetchFounders(); }, [section, fetchFounders]);
 
   useEffect(() => {
     if (!data) return;
@@ -425,6 +485,8 @@ export default function AdminDashboard() {
     vendors:     () => data && exportCSV('vendors.csv',     data.vendors.list.map(v => ({ name: v.name, category: v.category, tier: v.tier, deals: v.deals, redemptions: v.redemptions, joined: v.joinedAt, active: v.active ? 1 : 0 }))),
     redemptions: () => data && exportCSV('redemptions.csv', data.traffic.labels.map((l, i) => ({ date: l, redemptions: data.redemptions.byDay[i] ?? 0 }))),
     activity:    () => data && exportCSV('activity.csv',    data.activity.map(a => ({ time: a.time, type: a.type, label: a.label, entity: a.sub }))),
+    founders:    () => {},
+    email:       () => {},
   };
 
   const d = data;
@@ -840,26 +902,68 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="cr-1">
-                      <ChartCard title="Vendor Roster" meta="sorted by revenue contribution" noPad>
-                        <table className="data-table">
-                          <thead><tr><th>Vendor</th><th>Category</th><th>Plan</th><th>Deals</th><th>Redemptions</th><th>Revenue</th><th>Joined</th><th>Status</th></tr></thead>
-                          <tbody>
-                            {d.vendors.list.map(v => (
-                              <tr key={v.id}>
-                                <td><strong style={{ color: '#fff' }}>{v.name}</strong></td>
-                                <td><Pill label={v.category || 'other'} color="blue" /></td>
-                                <td><Pill label={v.tier} color={v.tier === 'premium' ? 'amber' : v.tier === 'basic' ? 'teal' : 'blue'} /></td>
-                                <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{v.deals}</td>
-                                <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{v.redemptions}</td>
-                                <td style={{ color: '#22C55E', fontFamily: 'JetBrains Mono,monospace', fontWeight: 600 }}>${v.tier === 'premium' ? 20 : v.tier === 'basic' ? 10 : 0}/mo</td>
-                                <td style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.72rem', color: '#4A6A8A' }}>{new Date(v.joinedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
-                                <td><Pill label={v.active ? 'active' : 'inactive'} color={v.active ? 'green' : 'red'} /></td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </ChartCard>
+                      {(() => {
+                        const categories = Array.from(new Set(d.vendors.list.map(v => v.category || 'other').filter(Boolean))).sort();
+                        const filteredVendors = vendorCategoryFilter === 'all'
+                          ? d.vendors.list
+                          : d.vendors.list.filter(v => (v.category || 'other') === vendorCategoryFilter);
+                        return (
+                          <ChartCard
+                            title="Vendor Roster"
+                            noPad
+                            right={
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <span style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.62rem', color: '#4A6A8A' }}>
+                                  {filteredVendors.length} of {d.vendors.list.length}
+                                </span>
+                                <select
+                                  value={vendorCategoryFilter}
+                                  onChange={e => setVendorCategoryFilter(e.target.value)}
+                                  style={{
+                                    background: '#111C2B',
+                                    border: '1px solid rgba(255,255,255,0.1)',
+                                    borderRadius: 6,
+                                    color: '#C8D8E8',
+                                    fontFamily: 'JetBrains Mono,monospace',
+                                    fontSize: '0.7rem',
+                                    padding: '5px 8px',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <option value="all">All Categories</option>
+                                  {categories.map(cat => (
+                                    <option key={cat} value={cat}>{cat}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            }
+                          >
+                            <table className="data-table">
+                              <thead><tr><th>Vendor</th><th>Category</th><th>Plan</th><th>Deals</th><th>Redemptions</th><th>Revenue</th><th>Joined</th><th>Status</th></tr></thead>
+                              <tbody>
+                                {filteredVendors.map(v => (
+                                  <tr key={v.id}>
+                                    <td><strong style={{ color: '#fff' }}>{v.name}</strong></td>
+                                    <td><Pill label={v.category || 'other'} color="blue" /></td>
+                                    <td><Pill label={v.tier} color={v.tier === 'premium' ? 'amber' : v.tier === 'basic' ? 'teal' : 'blue'} /></td>
+                                    <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{v.deals}</td>
+                                    <td style={{ fontFamily: 'JetBrains Mono,monospace' }}>{v.redemptions}</td>
+                                    <td style={{ color: '#22C55E', fontFamily: 'JetBrains Mono,monospace', fontWeight: 600 }}>${v.tier === 'premium' ? 20 : v.tier === 'basic' ? 10 : 0}/mo</td>
+                                    <td style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.72rem', color: '#4A6A8A' }}>{new Date(v.joinedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+                                    <td><Pill label={v.active ? 'active' : 'inactive'} color={v.active ? 'green' : 'red'} /></td>
+                                  </tr>
+                                ))}
+                                {filteredVendors.length === 0 && (
+                                  <tr><td colSpan={8} style={{ textAlign: 'center', color: '#4A6A8A', fontFamily: 'JetBrains Mono,monospace', padding: '30px 0' }}>No vendors in this category.</td></tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </ChartCard>
+                        );
+                      })()}
                     </div>
+
+                    <VendorCategoryManager />
                   </div>
                 )}
 
@@ -928,6 +1032,120 @@ export default function AdminDashboard() {
                   </div>
                 )}
               </>
+            )}
+
+            {/* ══ FOUNDERS — outside analytics guard (no ReportData needed) ══ */}
+            {section === 'founders' && (() => {
+              const total    = founders.length;
+              const pending  = founders.filter(f => f.status === 'pending').length;
+              const approved = founders.filter(f => f.status === 'approved').length;
+              const rejected = founders.filter(f => f.status === 'declined').length;
+              const STATUS_COLOR: Record<string, PillColor> = { pending: 'amber', approved: 'green', declined: 'red' };
+              return (
+                <div>
+                  <div style={{ marginBottom: 20 }}>
+                    <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff' }}>Founding Vendor Applications</div>
+                    <div style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.65rem', color: '#4A6A8A', marginTop: 3 }}>
+                      Review applications and update status — approved shops appear on the public founders wall
+                    </div>
+                  </div>
+
+                  <div className="kpi-row-4" style={{ marginBottom: 20 }}>
+                    <KPICard label="Total Applications" value={String(total)}    accent="blue" />
+                    <KPICard label="Pending Review"     value={String(pending)}  accent="amber" />
+                    <KPICard label="Approved"           value={String(approved)} accent="green" />
+                    <KPICard label="Declined"           value={String(rejected)} accent="red" />
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+                    <button className="top-btn" onClick={fetchFounders} disabled={foundersLoading}>
+                      {foundersLoading ? '⟳ Loading…' : '↻ Refresh'}
+                    </button>
+                  </div>
+
+                  {foundersError && (
+                    <div style={{ padding: '12px 16px', background: 'rgba(255,77,109,0.1)', border: '1px solid rgba(255,77,109,0.3)', borderRadius: 8, color: '#FF4D6D', fontFamily: 'JetBrains Mono,monospace', fontSize: '0.75rem', marginBottom: 16 }}>
+                      ⚠ {foundersError}
+                    </div>
+                  )}
+
+                  <div style={{ background: '#0D1520', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, overflow: 'hidden' }}>
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Name</th>
+                          <th>Shop</th>
+                          <th>Email</th>
+                          <th>Description</th>
+                          <th>Status</th>
+                          <th>Applied</th>
+                          <th>Update Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {foundersLoading && founders.length === 0 && (
+                          <tr><td colSpan={7} style={{ textAlign: 'center', color: '#4A6A8A', fontFamily: 'JetBrains Mono,monospace', padding: '30px 0' }}>⟳ Loading applications…</td></tr>
+                        )}
+                        {!foundersLoading && founders.length === 0 && (
+                          <tr><td colSpan={7} style={{ textAlign: 'center', color: '#4A6A8A', fontFamily: 'JetBrains Mono,monospace', padding: '30px 0' }}>No applications yet.</td></tr>
+                        )}
+                        {founders.map(f => (
+                          <tr key={f.id}>
+                            <td><strong style={{ color: '#fff' }}>{f.name}</strong></td>
+                            <td>
+                              <div style={{ fontWeight: 600, color: '#fff', fontSize: '0.8rem' }}>{f.shop_name}</div>
+                              {f.shop_url && (
+                                <a href={f.shop_url} target="_blank" rel="noopener noreferrer" style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.62rem', color: '#4A6A8A', textDecoration: 'none' }}>
+                                  {f.shop_url.replace(/^https?:\/\//, '')}
+                                </a>
+                              )}
+                            </td>
+                            <td style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.72rem', color: '#4A6A8A' }}>{f.email}</td>
+                            <td style={{ fontSize: '0.76rem', color: '#C8D8E8', maxWidth: 260 }}>
+                              <span title={f.description ?? ''}>
+                                {f.description ? (f.description.length > 80 ? f.description.slice(0, 80) + '…' : f.description) : '—'}
+                              </span>
+                            </td>
+                            <td><Pill label={f.status} color={STATUS_COLOR[f.status] ?? 'blue'} /></td>
+                            <td style={{ fontFamily: 'JetBrains Mono,monospace', fontSize: '0.68rem', color: '#4A6A8A', whiteSpace: 'nowrap' }}>
+                              {new Date(f.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </td>
+                            <td>
+                              <select
+                                value={f.status}
+                                disabled={updatingId === f.id}
+                                onChange={e => updateFounderStatus(f.id, e.target.value)}
+                                style={{
+                                  background: '#111C2B',
+                                  border: '1px solid rgba(255,255,255,0.1)',
+                                  borderRadius: 6,
+                                  color: '#C8D8E8',
+                                  fontFamily: 'JetBrains Mono,monospace',
+                                  fontSize: '0.7rem',
+                                  padding: '5px 8px',
+                                  cursor: updatingId === f.id ? 'wait' : 'pointer',
+                                  opacity: updatingId === f.id ? 0.5 : 1,
+                                }}
+                              >
+                                <option value="pending">pending</option>
+                                <option value="approved">approved</option>
+                                <option value="declined">declined</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* ══ EMAIL AUTOMATION ══ */}
+            {section === 'email' && (
+              <div style={{ padding: '28px 32px' }}>
+                <EmailAutomation />
+              </div>
             )}
           </div>
         </div>

@@ -493,6 +493,26 @@
 .deals-empty-icon { font-size: 3rem; margin-bottom: 16px; }
 .deals-empty-title { font-family: var(--font-syne, sans-serif); font-size: 1.1rem; color: var(--navy); font-weight: 700; margin-bottom: 8px; }
 .deals-empty-sub { font-size: 0.82rem; color: var(--muted); }
+.deals-view-all { text-align: center; margin-top: 48px; }
+.deals-view-all-btn {
+  display: inline-block;
+  background: var(--teal);
+  color: #fff;
+  font-family: var(--font-syne, sans-serif);
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 14px 36px;
+  border-radius: 99px;
+  text-decoration: none;
+  letter-spacing: 0.3px;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+  box-shadow: 0 4px 20px rgba(13,148,136,0.25);
+}
+.deals-view-all-btn:hover {
+  background: #0f766e;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(13,148,136,0.35);
+}
 
 @media (max-width: 768px) {
   .deals-topbar { flex-direction: column; align-items: flex-start; }

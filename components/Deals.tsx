@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import QRCode from 'react-qr-code';
 import { createBrowserClient } from '@supabase/ssr';
 
@@ -156,7 +157,7 @@ export function Deals() {
       mapped.sort((a, b) => (a._distanceMi ?? 9999) - (b._distanceMi ?? 9999));
     }
 
-    return mapped;
+    return mapped.slice(0, 8);
   })();
 
   // ─── Render ───────────────────────────────────────────────────────
@@ -236,7 +237,18 @@ export function Deals() {
                     aria-label="Show QR code"
                     title="Tap to show QR code"
                   >
-                    <QRCode value={redeemUrl} size={36} bgColor="#fff" fgColor="#050F1E" level="M" />
+                    <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+                      <rect x="2" y="2" width="9" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
+                      <rect x="4.5" y="4.5" width="4" height="4" rx="0.5" fill="currentColor"/>
+                      <rect x="15" y="2" width="9" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
+                      <rect x="17.5" y="4.5" width="4" height="4" rx="0.5" fill="currentColor"/>
+                      <rect x="2" y="15" width="9" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
+                      <rect x="4.5" y="17.5" width="4" height="4" rx="0.5" fill="currentColor"/>
+                      <rect x="15" y="15" width="4" height="4" rx="0.5" fill="currentColor"/>
+                      <rect x="21" y="15" width="4" height="4" rx="0.5" fill="currentColor"/>
+                      <rect x="15" y="21" width="4" height="4" rx="0.5" fill="currentColor"/>
+                      <rect x="21" y="21" width="4" height="4" rx="0.5" fill="currentColor"/>
+                    </svg>
                   </button>
                   <span className="deal-meta">
                     {deal.redemptions > 0 ? `${deal.redemptions} redeemed` : ''}
@@ -245,25 +257,37 @@ export function Deals() {
                       : ''}
                   </span>
                 </div>
-
-                {/* QR expanded modal */}
-                {expandedQR === deal.id && (
-                  <div className="deal-qr-overlay" onClick={() => setExpandedQR(null)}>
-                    <div className="deal-qr-modal" onClick={e => e.stopPropagation()}>
-                      <div className="deal-qr-modal-biz">{deal.vendors?.business_name ?? 'Local Business'}</div>
-                      <div className="deal-qr-modal-label">Scan to redeem</div>
-                      <QRCode value={redeemUrl} size={180} bgColor="#ffffff" fgColor="#050F1E" level="H" />
-                      <div className="deal-qr-modal-code">{deal.coupon_code}</div>
-                      <div className="deal-qr-modal-title">{deal.title}</div>
-                      <button className="deal-qr-modal-close" onClick={() => setExpandedQR(null)}>✕ Close</button>
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })}
         </div>
       )}
+
+      {/* QR modal — rendered outside the card grid so no CSS transform contamination */}
+      {(() => {
+        const deal = displayDeals.find(d => d.id === expandedQR);
+        if (!deal) return null;
+        const redeemUrl = `${APP_URL}/r/${deal.coupon_code}?via=qr`;
+        return (
+          <div className="deal-qr-overlay" onClick={() => setExpandedQR(null)}>
+            <div className="deal-qr-modal" onClick={e => e.stopPropagation()}>
+              <div className="deal-qr-modal-biz">{deal.vendors?.business_name ?? 'Local Business'}</div>
+              <div className="deal-qr-modal-label">Scan to redeem</div>
+              <QRCode value={redeemUrl} size={180} bgColor="#ffffff" fgColor="#050F1E" level="H" />
+              <div className="deal-qr-modal-code">{deal.coupon_code}</div>
+              <div className="deal-qr-modal-title">{deal.title}</div>
+              <button className="deal-qr-modal-close" onClick={() => setExpandedQR(null)}>✕ Close</button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* View all deals CTA */}
+      <div className="deals-view-all">
+        <Link href="/deals" className="deals-view-all-btn">
+          View All Deals →
+        </Link>
+      </div>
     </section>
   );
 }

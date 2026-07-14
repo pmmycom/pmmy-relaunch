@@ -252,6 +252,12 @@ archieC_15@yahoo.com
 123456789
 
 
+# Admin Dashboard
+chientrisha@gmail.com
+Pmmy@Admin2026!
+
+
+
 Example Real USA Addresses (with coordinates):
 
 Address: 777 Brockton Ave, Abington, MA 02351

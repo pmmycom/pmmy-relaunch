@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
+import { applyRateLimit } from '@/lib/api-helpers';
 
 // Service role client — bypasses RLS for server-side writes
 const serviceSupabase = createClient(
@@ -33,7 +34,45 @@ function makeCouponCode(bizName: string): string {
   return `PMMY-${ini}${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 }
 
+/** GET /api/deals — list authenticated vendor's own deals */
+export async function GET(request: NextRequest) {
+  const cookieStore = await cookies();
+  const supabaseAuth = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => cookieStore.getAll(),
+        setAll: (toSet) => {
+          toSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+        },
+      },
+    },
+  );
+  const { data: { session } } = await supabaseAuth.auth.getSession();
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const { data: vendor } = await serviceSupabase
+    .from('vendors')
+    .select('id')
+    .eq('user_id', session.user.id)
+    .single();
+  if (!vendor) return NextResponse.json({ error: 'Vendor not found' }, { status: 404 });
+
+  const { data: deals, error } = await serviceSupabase
+    .from('deals')
+    .select('id, title, description, discount_type, discount_value, coupon_code, category, is_active, views, redemptions, expires_at, source, coupon_style, destination_url, created_at')
+    .eq('vendor_id', vendor.id)
+    .order('created_at', { ascending: false });
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ deals: deals ?? [] });
+}
+
 export async function POST(request: NextRequest) {
+  const limited = applyRateLimit(request, 'deals:create', { limit: 10, windowSec: 60 });
+  if (limited) return limited;
+
   // Authenticate via Supabase session cookie
   const cookieStore = await cookies();
   const supabaseAuth = createServerClient(

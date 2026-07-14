@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -14,24 +14,43 @@ const PERKS = [
   'Real-time redemption analytics',
 ];
 
-const CATEGORIES = [
-  { value: 'restaurant', label: 'Restaurant & Food' },
-  { value: 'retail',     label: 'Retail & Clothing' },
-  { value: 'service',    label: 'Services' },
-  { value: 'grocery',    label: 'Groceries & Produce' },
-];
+interface SubCategory { id: string; name: string; slug: string; }
+interface Category    { id: string; name: string; slug: string; subcategories: SubCategory[]; }
 
 export default function SignupPage() {
   const router = useRouter();
   const [form, setForm] = useState({
     email: '', password: '', businessName: '',
-    category: 'restaurant', location_lat: '', location_lng: '', zip_code: '',
+    category: '', subcategory: '',
+    location_lat: '', location_lng: '', zip_code: '',
   });
-  const [error, setError] = useState('');
+  const [error, setError]       = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  const [categories, setCategories]   = useState<Category[]>([]);
+  const [catLoading, setCatLoading]   = useState(true);
+
+  useEffect(() => {
+    fetch('/api/categories')
+      .then(r => r.json())
+      .then(json => {
+        const cats: Category[] = json.categories ?? [];
+        setCategories(cats);
+        if (cats.length > 0) setForm(p => ({ ...p, category: cats[0].slug }));
+      })
+      .catch(() => {})
+      .finally(() => setCatLoading(false));
+  }, []);
+
+  const selectedCategory = categories.find(c => c.slug === form.category);
+  const subcategories    = selectedCategory?.subcategories ?? [];
+
   const set = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-    setForm((p) => ({ ...p, [e.target.name]: e.target.value }));
+    setForm(p => ({ ...p, [e.target.name]: e.target.value }));
+
+  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setForm(p => ({ ...p, category: e.target.value, subcategory: '' }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,11 +76,19 @@ export default function SignupPage() {
       return;
     }
 
+    // Store the most specific value: subcategory slug if selected, otherwise category slug
+    const categoryValue = form.subcategory || form.category;
+
     try {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, location_lat: lat, location_lng: lng }),
+        body: JSON.stringify({
+          ...form,
+          category: categoryValue,
+          location_lat: lat,
+          location_lng: lng,
+        }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error || 'Signup failed'); return; }
@@ -116,12 +143,48 @@ export default function SignupPage() {
 
             <div className="auth-field">
               <label className="auth-label">Category</label>
-              <select className="auth-select" name="category" value={form.category} onChange={set}>
-                {CATEGORIES.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
-                ))}
-              </select>
+              {catLoading ? (
+                <select className="auth-select" disabled>
+                  <option>Loading categories…</option>
+                </select>
+              ) : categories.length === 0 ? (
+                <input
+                  className="auth-input" type="text" name="category"
+                  value={form.category} onChange={set}
+                  placeholder="e.g., Retail, Food, Services" required
+                />
+              ) : (
+                <select
+                  className="auth-select"
+                  name="category"
+                  value={form.category}
+                  onChange={handleCategoryChange}
+                  required
+                >
+                  <option value="" disabled>Select a category…</option>
+                  {categories.map(c => (
+                    <option key={c.slug} value={c.slug}>{c.name}</option>
+                  ))}
+                </select>
+              )}
             </div>
+
+            {subcategories.length > 0 && (
+              <div className="auth-field">
+                <label className="auth-label">Subcategory <span className="auth-label-opt">(optional)</span></label>
+                <select
+                  className="auth-select"
+                  name="subcategory"
+                  value={form.subcategory}
+                  onChange={set}
+                >
+                  <option value="">— None —</option>
+                  {subcategories.map(s => (
+                    <option key={s.slug} value={s.slug}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="auth-field">
               <label className="auth-label">ZIP Code</label>

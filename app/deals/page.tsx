@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import QRCode from 'react-qr-code';
 import { Navigation } from '@/components/Navigation';
+import { Footer } from '@/components/Footer';
 import { VisitTracker } from '@/components/VisitTracker';
 
 // ─── Types ────────────────────────────────────────────────────────
@@ -403,37 +404,59 @@ export default function DealsPage() {
                       aria-label="Enlarge QR code"
                       title="Tap to enlarge"
                     >
-                      <QRCode value={redeemUrl} size={44} bgColor="#fff" fgColor="#050F1E" level="M" />
+                      <svg width="30" height="30" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+                        <rect x="2" y="2" width="9" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
+                        <rect x="4.5" y="4.5" width="4" height="4" rx="0.5" fill="currentColor"/>
+                        <rect x="15" y="2" width="9" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
+                        <rect x="17.5" y="4.5" width="4" height="4" rx="0.5" fill="currentColor"/>
+                        <rect x="2" y="15" width="9" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.8" fill="none"/>
+                        <rect x="4.5" y="17.5" width="4" height="4" rx="0.5" fill="currentColor"/>
+                        <rect x="15" y="15" width="4" height="4" rx="0.5" fill="currentColor"/>
+                        <rect x="21" y="15" width="4" height="4" rx="0.5" fill="currentColor"/>
+                        <rect x="15" y="21" width="4" height="4" rx="0.5" fill="currentColor"/>
+                        <rect x="21" y="21" width="4" height="4" rx="0.5" fill="currentColor"/>
+                      </svg>
                     </button>
                     {deal.redemptions > 0 && (
                       <span className="browse-redemption-count">🎉 {deal.redemptions.toLocaleString()} redeemed</span>
                     )}
                   </div>
-
-                  {/* QR expanded modal */}
-                  {expandedQR === deal.id && (
-                    <div className="browse-qr-expanded" onClick={() => setExpandedQR(null)}>
-                      <div className="browse-qr-expanded-inner" onClick={e => e.stopPropagation()}>
-                        <div className="browse-qr-expanded-biz">{deal.vendors?.business_name}</div>
-                        <div className="browse-qr-expanded-title">Scan to redeem</div>
-                        <QRCode value={redeemUrl} size={200} bgColor="#ffffff" fgColor="#050F1E" level="H" />
-                        <div className="browse-qr-expanded-code">{deal.coupon_code}</div>
-                        <div className="browse-qr-expanded-deal">{deal.title}</div>
-                        {expiry && (
-                          <div className={`browse-qr-expanded-expiry${expiry.urgent ? ' urgent' : ''}`}>
-                            {expiry.urgent ? '⏱' : '⏳'} {expiry.text}
-                          </div>
-                        )}
-                        <button className="browse-qr-close" onClick={() => setExpandedQR(null)}>✕ Close</button>
-                      </div>
-                    </div>
-                  )}
                 </div>
               );
             })}
           </div>
         )}
       </div>
+
+      {/* QR modal — outside the card grid so CSS transforms don't create a new fixed containing block */}
+      {(() => {
+        const deal = sorted.find(d => d.id === expandedQR);
+        if (!deal) return null;
+        const redeemUrl = `${process.env.NEXT_PUBLIC_APP_URL || ''}/r/${deal.coupon_code}?via=qr`;
+        const exp = deal.expires_at ? new Date(deal.expires_at) : null;
+        const expiry = exp
+          ? { text: `Expires ${exp.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, urgent: exp.getTime() - Date.now() < 3 * 86400_000 }
+          : null;
+        return (
+          <div className="browse-qr-expanded" onClick={() => setExpandedQR(null)}>
+            <div className="browse-qr-expanded-inner" onClick={e => e.stopPropagation()}>
+              <div className="browse-qr-expanded-biz">{deal.vendors?.business_name}</div>
+              <div className="browse-qr-expanded-title">Scan to redeem</div>
+              <QRCode value={redeemUrl} size={200} bgColor="#ffffff" fgColor="#050F1E" level="H" />
+              <div className="browse-qr-expanded-code">{deal.coupon_code}</div>
+              <div className="browse-qr-expanded-deal">{deal.title}</div>
+              {expiry && (
+                <div className={`browse-qr-expanded-expiry${expiry.urgent ? ' urgent' : ''}`}>
+                  {expiry.urgent ? '⏱' : '⏳'} {expiry.text}
+                </div>
+              )}
+              <button className="browse-qr-close" onClick={() => setExpandedQR(null)}>✕ Close</button>
+            </div>
+          </div>
+        );
+      })()}
+
+      <Footer />
     </main>
   );
 }

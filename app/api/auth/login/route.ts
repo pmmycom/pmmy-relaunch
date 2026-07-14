@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { getVendorProfile } from '@/lib/auth';
+import { applyRateLimit } from '@/lib/api-helpers';
 
 export async function POST(request: NextRequest) {
+  const limited = applyRateLimit(request, 'auth:login', { limit: 10, windowSec: 60 });
+  if (limited) return limited;
   try {
     const body = await request.json();
     const { email, password } = body;

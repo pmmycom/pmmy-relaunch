@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resetPassword } from '@/lib/auth';
+import { applyRateLimit } from '@/lib/api-helpers';
 
 export async function POST(request: NextRequest) {
+  const limited = applyRateLimit(request, 'auth:forgot-password', { limit: 10, windowSec: 3600 });
+  if (limited) return limited;
   try {
     const body = await request.json();
     const { email } = body;
