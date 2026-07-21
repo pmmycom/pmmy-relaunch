@@ -11,6 +11,12 @@ Stack: Next.js 14, React 19, Tailwind CSS 3, Supabase PostgreSQL, Resend email, 
 - **API routes**: use `getSupabaseServiceClient()` from lib/supabase.ts — fine there
 - **Client components**: use `getSupabaseClient()` from lib/supabase.ts
 
+### vendors table — what columns exist
+The `vendors` table (from `001_initial_schema.sql`) has: `id, user_id, business_name, category, location_lat, location_lng, zip_code, subscription_tier, stripe_customer_id, etsy_shop_id, shopify_domain, is_active, created_at`.
+- **`email` does NOT exist on `vendors`** — it lives in `auth.users`. Fetch via `serviceClient().auth.admin.getUserById(userId)` and merge into the response.
+- **`email_verified`** — use `authUser.email_confirmed_at != null` from the same admin call.
+- Profile columns (`description, website, phone, avatar_url, social_instagram, social_facebook, social_tiktok`) were added by `016_vendor_profile_columns.sql` — do NOT select them unless that migration has been run.
+
 ### Supabase `.eq()` on user-editable text fields
 Do NOT use `.eq('status', 'value')` for filtering on columns that users/admins write to. PostgREST exact match silently fails if stored value has hidden whitespace. Instead: fetch all rows, then filter in JS with `.trim() === 'value'`.
 
