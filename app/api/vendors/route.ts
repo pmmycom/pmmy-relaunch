@@ -7,19 +7,27 @@ export async function GET(req: NextRequest) {
   const v = await resolveVendor(req);
   if (v instanceof NextResponse) return v;
 
-  const { data, error } = await serviceClient()
+  const db = serviceClient();
+
+  const { data, error } = await db
     .from('vendors')
     .select(`
-      id, email, business_name, category, description, website, phone,
+      id, business_name, category, description, website, phone,
       zip_code, location_lat, location_lng, avatar_url,
       social_instagram, social_facebook, social_tiktok,
-      subscription_tier, is_active, email_verified, created_at
+      subscription_tier, is_active, created_at
     `)
     .eq('id', v.vendorId)
     .single();
 
   if (error) return err('Database error', 500, error.message);
-  return ok({ vendor: data });
+
+  // email + email_verified live in auth.users, not vendors
+  const { data: authUser } = await db.auth.admin.getUserById(v.userId);
+  const email          = authUser?.user?.email ?? null;
+  const email_verified = authUser?.user?.email_confirmed_at != null;
+
+  return ok({ vendor: { ...data, email, email_verified } });
 }
 
 /** PATCH /api/vendors — update vendor profile fields */

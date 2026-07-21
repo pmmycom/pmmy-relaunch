@@ -97,6 +97,7 @@ Never use a variable name as an ES6 shorthand key in React inline style objects 
 - `migrations/013_founding_vendor_applications.sql` — founding_vendor_applications table
 - `migrations/014_vendor_categories.sql` — vendor_categories (2-tier, self-ref FK) ⚠️ run in Supabase
 - `migrations/015_email_automation.sql` — email_sequences, email_steps, email_logs ⚠️ run in Supabase
+- `migrations/016_vendor_profile_columns.sql` — adds description, website, phone, avatar_url, social_* to vendors ⚠️ run in Supabase
 
 ## Environment Variables
 ```
